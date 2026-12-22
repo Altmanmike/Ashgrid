@@ -2,6 +2,7 @@
 // Modèles provisoires en formes simples, à remplacer par des personnages animés (Mixamo).
 import * as THREE from 'three';
 import { TUNING } from './data.js';
+import { monsterModel } from './modeles.js';
 
 const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -121,8 +122,54 @@ export class Enemy {
 		this.spheres = [{ part: 'head', y: 0.45, r: 0.15, f: 0.48 }, { part: 'body', y: 0.42, r: 0.24, f: 0.05 }, { part: 'body', y: 0.42, r: 0.22, f: -0.3 }];
 	}
 
+	// Modèle animé posé sur le squelette procédural (dès qu'il est chargé).
+	_skin() {
+		const S = monsterModel(this.type);
+		if (!S) return;   // pas encore chargé : on réessaiera à l'image suivante
+		this.skin = S;
+		this.root.traverse((o) => { if (o.isMesh) o.visible = false; });
+		this.root.add(S.pivot);
+		if (S.M.spheres) this.spheres = S.M.spheres;
+		if (this.dead || this.dormant) this._lie(1);
+	}
+
+	// Marche / course selon l'allure, penché pendant les attaques.
+	_skinStep(dt, speed) {
+		const S = this.skin;
+		if (!S) return;
+		const M = S.M;
+		const running = speed > (M.walk + M.run) * 0.5 || (this.state === 'attack' && this.type === 'skitter');
+		S.wRun += ((running ? 1 : 0) - S.wRun) * Math.min(1, dt * 6);
+		S.run.setEffectiveWeight(S.wRun);
+		S.walk.setEffectiveWeight(1 - S.wRun);
+		const k = speed > 0.05 ? 1 : 0;
+		S.walk.timeScale = k ? Math.max(0.4, Math.min(1.8, speed / M.walk)) : 0.12;   // à l'arrêt : il oscille à peine
+		S.run.timeScale = k ? Math.max(0.5, Math.min(1.8, speed / M.run)) : 0.12;
+		if (this.state === 'attack' && this.type === 'skitter') S.run.timeScale = 1.6;
+		S.mixer.update(dt);
+		const lean = this._lean();
+		S.pivot.rotation.x += (-lean - S.pivot.rotation.x) * Math.min(1, dt * 10);
+	}
+
+	// Inclinaison du corps : bras tendus vers la proie, bond, recul quand il encaisse.
+	_lean() {
+		let lean = this.type === 'husk' ? 0.12 : 0.05;
+		if (this.state === 'attack') {
+			if (this.type === 'husk') lean += Math.sin(Math.min(1, this.atkT / 0.75) * Math.PI * 0.5) * 0.35 * (this.atkT < 1.0 ? 1 : 0.3);
+			else lean += this.atkT < 0.35 ? -0.15 : this.atkT < 0.7 ? 0.5 : 0.15;
+		}
+		if (this.stagger > 0) lean -= Math.sin(this.stagger * 6) * 0.25;
+		return lean;
+	}
+
 	// Couché au sol (mort, ou faisant le mort).
 	_lie(t) {
+		if (this.skin) {
+			// le modèle tombe à la renverse, d'un bloc
+			this.root.rotation.set(Math.PI / 2 * t, 0, 0);
+			this.root.position.set(0, 0.16 * t, 0);
+			return;
+		}
 		if (this.type === 'husk') {
 			this.root.rotation.x = -Math.PI / 2 * t;
 			this.root.position.y = 0.18 * t;
@@ -218,6 +265,7 @@ export class Enemy {
 		const g = this.game, P = g.player, W = g.world;
 		this.t += dt;
 		this.cool = Math.max(0, this.cool - dt);
+		if (this.skin === undefined) this._skin();
 		if (this.dead) return this._deadUpdate(dt);
 		if (this.dormant) return;
 		if (this.rising > 0) {
@@ -358,7 +406,7 @@ export class Enemy {
 	_deadUpdate(dt) {
 		this.deadT += dt;
 		this._lie(Math.min(1, this.deadT / 0.6));
-		if (this.type === 'skitter' && this.deadT < 1.5) this.root.rotation.y = Math.sin(this.deadT * 40) * 0.05 * (1.5 - this.deadT);
+		if (this.type === 'skitter' && !this.skin && this.deadT < 1.5) this.root.rotation.y = Math.sin(this.deadT * 40) * 0.05 * (1.5 - this.deadT);
 		if (this.riseT > 0 && this.deadT > this.riseT) {
 			// il n'était pas mort
 			const g = this.game;
@@ -399,6 +447,7 @@ export class Enemy {
 			this.armL.sh.rotation.x = reach + atk * 0.5 + Math.sin(t * 2 + 1) * 0.08;
 			this.armR.sh.rotation.x = reach * 0.9 + atk * 0.6 + Math.sin(t * 2.3) * 0.08;
 			this.armL.el.rotation.x = 0.3; this.armR.el.rotation.x = 0.25;
+			this._skinStep(dt, speed);
 		} else {
 			const amp = Math.min(1, speed / 2);
 			this.hips.position.y = 0.42 + Math.abs(s) * 0.05 * amp;
@@ -410,6 +459,7 @@ export class Enemy {
 			this.neck.rotation.y = Math.sin(t * 7 + this.phase) * 0.25;
 			if (this.state === 'attack' && this.atkT < 0.35) this.hips.rotation.x = -0.25;
 			else this.hips.rotation.x = 0;
+			this._skinStep(dt, speed);
 		}
 	}
 }

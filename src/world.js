@@ -3,8 +3,9 @@
 // (collisions, ligne de vue, tirs, chemins des monstres).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CARTE } from './carte.js';
+import { CARTE, OC, OR, oldKey, nx, nz } from './carte.js';
 import { meteoMethods } from './meteo.js';
+import { decorMethods } from './decor.js';
 import { loadRealTextures, buildTextures, windowsTexture, signTexture, softDot, fenceTexture, fbm } from './textures.js';
 import { ITEMS, DOOR_NEEDS } from './data.js';
 import { arenaMethods } from './sousstation.js';
@@ -51,6 +52,8 @@ export class World {
 	}
 
 	region(c, r) {
+		// zones décrites en coordonnées du plan (avant agrandissement)
+		c = OC[c] ?? c; r = OR[r] ?? r;
 		if (c >= 56) return 'sub';
 		if (c >= 1 && c <= 18 && r >= 3 && r <= 22) return 'clinic';
 		if (c >= 37 && c <= 54 && r >= 3 && r <= 14) return 'garage';
@@ -122,6 +125,7 @@ export class World {
 		this._decals();
 		this._dust();
 		this._weather();
+		this._decor();
 		this._nav();
 	}
 
@@ -494,7 +498,7 @@ export class World {
 		const w = c1 - c + 1, h = r1 - r + 1;
 		const along = h >= w;            // la voiture est dans le sens de la longueur
 		const L = Math.max(w, h) - 0.1, Wd = Math.min(w, h) - 0.2;
-		const rig = Math.min(w, h) >= 2 && (c >= 30 && r >= 34);     // le porteur en panne du départ
+		const rig = Math.min(w, h) >= 2 && (OC[c] >= 30 && OR[r] >= 34);     // le porteur en panne du départ
 		const g = new THREE.Group();
 		g.position.set(c + w / 2, 0, r + h / 2);
 		g.rotation.y = along ? 0 : Math.PI / 2;
@@ -532,7 +536,7 @@ export class World {
 		const reg = this.region(c, r), x = c + 0.5, z = r + 0.5;
 		const metal = new THREE.MeshStandardMaterial({ color: 0x777a7c, roughness: 0.35, metalness: 0.85 });
 		if (reg === 'clinic') {
-			const morgue = r >= 14 && c <= 11;
+			const morgue = OR[r] >= 14 && OC[c] <= 11;
 			if (morgue) {
 				this._mesh(new THREE.BoxGeometry(0.98, 0.08, 0.9), metal, x, 0.85, z);
 				this._mesh(new THREE.BoxGeometry(0.9, 0.82, 0.08), metal, x, 0.41, z);
@@ -628,9 +632,9 @@ export class World {
 			if (n === 'B' || DOORS.has(n)) { wall = [dx, dz]; break; }
 		}
 		if (!wall) return;
-		const nearClinic = c <= 21;
-		const text = c >= 56 ? 'CORVANE — POSTE 7' : nearClinic ? 'SAINT-VOLT CLINIC' : "RUSTY'S DINER";
-		const color = c >= 56 ? '#9ff8ff' : nearClinic ? '#3ff4ff' : '#ff3fa8';
+		const nearClinic = OC[c] <= 21;
+		const text = OC[c] >= 56 ? 'CORVANE — POSTE 7' : nearClinic ? 'SAINT-VOLT CLINIC' : "RUSTY'S DINER";
+		const color = OC[c] >= 56 ? '#9ff8ff' : nearClinic ? '#3ff4ff' : '#ff3fa8';
 		const tex = signTexture(text, color, 1024, 160);
 		const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffffff });
 		const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.65), mat);
@@ -730,8 +734,8 @@ export class World {
 		glint.scale.setScalar(0.22);
 		glint.position.set(s.x, s.y + lift + 0.05, s.z);
 		this.scene.add(glint);
-		const amount = type === 'ammo' ? (r > 30 ? 8 : 6) : 1;
-		this.items.push({ id: key(c, r), type, x: s.x, y: s.y, z: s.z, group, glint, taken: false, amount, note: def.notes ? def.notes[key(c, r)] : null, ph: Math.random() * 6 });
+		const amount = type === 'ammo' ? (OR[r] > 30 ? 8 : 6) : 1;
+		this.items.push({ id: key(c, r), type, x: s.x, y: s.y, z: s.z, group, glint, taken: false, amount, note: def.notes ? def.notes[oldKey(c, r)] : null, ph: Math.random() * 6 });
 	}
 
 	_support(type, c, r) {
@@ -760,18 +764,18 @@ export class World {
 	// Hauteur du dessus d'un meuble ou d'une épave existants, ou null.
 	_surfaceTop(c, r) {
 		const ch = this.at(c, r);
-		if (ch === 'c') return c >= 30 && r >= 34 ? null : 0.86;
+		if (ch === 'c') return OC[c] >= 30 && OR[r] >= 34 ? null : 0.86;
 		if (ch !== 'o') return null;
 		const reg = this.region(c, r);
-		if (reg === 'diner') return r === 22 ? 1.06 : 0.805;
-		if (reg === 'clinic') return r >= 14 && c <= 11 ? 0.89 : 0.69;
+		if (reg === 'diner') return OR[r] === 22 ? 1.06 : 0.805;
+		if (reg === 'clinic') return OR[r] >= 14 && OC[c] <= 11 ? 0.89 : 0.69;
 		if (reg === 'garage') return 0.9;
 		return (c + r) % 2 === 0 ? 0.78 : 0.85;
 	}
 
 	_furnitureKind(reg, c, r, wall) {
 		if (reg === 'garage') return wall && wall[1] === -1 ? 'bench' : wall ? 'shelf' : 'crates';
-		if (reg === 'clinic') return c >= 14 && r <= 9 ? 'desk' : r <= 9 ? 'trolley' : wall ? 'cabinet' : 'trolley';
+		if (reg === 'clinic') return OC[c] >= 14 && OR[r] <= 9 ? 'desk' : r <= 9 ? 'trolley' : wall ? 'cabinet' : 'trolley';
 		if (reg === 'diner') return wall ? 'sideboard' : 'table';
 		if (reg === 'sub') return wall ? 'shelf' : 'crates';
 		return 'crates';
@@ -1148,9 +1152,9 @@ export class World {
 			m.receiveShadow = true;
 			this.scene.add(m);
 		};
-		for (const [x, z, s] of [[6.5, 11.5, 1.6], [3, 6, 2.2], [9, 17, 1.4], [15, 12, 1.2], [5.5, 20, 1.8], [44, 17, 1.3], [27, 21, 1.1]]) place(blood, x, z, s, x * z);
+		for (const [x, z, s] of [[6.5, 11.5, 1.6], [3, 6, 2.2], [9, 17, 1.4], [15, 12, 1.2], [5.5, 20, 1.8], [44, 17, 1.3], [27, 21, 1.1]]) place(blood, nx(x), nz(z), s, x * z);
 		// traînée vers la morgue
-		for (let k = 0; k < 6; k++) place(blood, 5.4 + Math.sin(k) * 0.2, 12.2 + k * 0.45, 0.7, k);
+		for (let k = 0; k < 6; k++) place(blood, nx(5.4 + Math.sin(k) * 0.2), nz(12.2 + k * 0.45), 0.7, k);
 		// inscription à la bombe près du départ
 		const c = document.createElement('canvas');
 		c.width = 1024; c.height = 256;
@@ -1162,7 +1166,7 @@ export class World {
 		k.fillText('ILS ENTENDENT', 20, 150);
 		const g = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
 		g.material.map.colorSpace = THREE.SRGBColorSpace;
-		g.position.set(14, 1.8, 32.03);
+		g.position.set(nx(14), 1.8, nz(32.03, 14));
 		this.scene.add(g);
 	}
 
@@ -1381,4 +1385,4 @@ export class World {
 
 void fbm;
 
-Object.assign(World.prototype, arenaMethods, carMethods, meteoMethods);
+Object.assign(World.prototype, arenaMethods, carMethods, meteoMethods, decorMethods);

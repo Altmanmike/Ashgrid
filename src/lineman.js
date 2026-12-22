@@ -4,9 +4,10 @@
 // se mettre derrière un transformateur pendant qu'il charge.
 import * as THREE from 'three';
 import { Enemy } from './enemies.js';
+import { nx, nz } from './carte.js';
 
 const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-const YARD_X = 61.6;     // entrée de la cour
+const YARD_X = nx(61.6);     // entrée de la cour
 
 const shieldShader = {
 	uniforms: { t: { value: 0 }, flash: { value: 0 }, power: { value: 1 } },
@@ -170,6 +171,13 @@ export class Lineman extends Enemy {
 
 	// À genoux, tête basse, branché (endormi) ; t = 0 : debout.
 	_lie(t) {
+		if (this.skin) {
+			// modèle : affaissé, tête basse, enfoncé comme à genoux
+			this.root.position.y = -0.3 * t;
+			this.root.rotation.x = 0;
+			this.skin.pivot.rotation.x = -0.55 * t;
+			return;
+		}
 		this.root.position.y = -0.57 * t;
 		this.root.rotation.x = 0;
 		for (const L of [this.legL, this.legR]) { L.th.rotation.x = 1.2 * t; L.kn.rotation.x = -2.2 * t; }
@@ -303,6 +311,7 @@ export class Lineman extends Enemy {
 	update(dt) {
 		const g = this.game, P = g.player;
 		this.t += dt;
+		if (this.skin === undefined) this._skin();
 		this._effects(dt);
 		if (this.dead) return this._deadUpdate(dt);
 		if (this.dormant) {
@@ -373,7 +382,7 @@ export class Lineman extends Enemy {
 				}
 			} else {
 				// il ne quitte pas le poste : il garde l'entrée
-				goal = { x: YARD_X + 1.6, z: Math.max(15.5, Math.min(19.5, P.z)) };
+				goal = { x: YARD_X + 1.6, z: Math.max(nz(15.5), Math.min(nz(19.5), P.z)) };
 			}
 			const canArc = this.arcCool <= 0 && dist > 3.2 && dist < 22 && P.hp > 0 && g.world.los(this.x, this.z, P.x, P.z, 1.4);
 			if (this.state === 'chase' && canArc) {
@@ -408,7 +417,7 @@ export class Lineman extends Enemy {
 		const k2 = Math.max(0, Math.min(1, (this.deadT - 1.4) / 0.7));   // puis face contre terre
 		this._lie(k1);
 		this.root.rotation.x = -Math.PI / 2 * k2 * k2;
-		this.root.position.y = -0.57 * k1 * (1 - k2) + 0.28 * k2;
+		this.root.position.y = this.skin ? -0.3 * k1 * (1 - k2) + 0.16 * k2 : -0.57 * k1 * (1 - k2) + 0.28 * k2;
 		this.wireMat.emissiveIntensity = Math.max(0.05, 2.4 * (1 - this.deadT / 3)) * (Math.random() < 0.8 ? 1 : 0.2);
 		if (this.deadT < 2.5 && Math.random() < dt * 10) {
 			const h = new THREE.Vector3(this.x, 0.5 + Math.random() * 1.2, this.z);
@@ -454,5 +463,21 @@ export class Lineman extends Enemy {
 			this.armL.sh.rotation.x = -s * 0.3 * amp + 0.1;
 			this.armR.sh.rotation.x = 0.55 + s * 0.15 * amp;
 		}
+		if (this.skin) this.root.position.y = 0;
+		this._skinStep(dt, speed);
+	}
+
+	// Modèle : perche levée puis abattue, recul avant l'arc, secousses quand un relais tombe.
+	_lean() {
+		let l = 0.08 + this.flinch * 0.6;
+		if (this.state === 'melee') {
+			const k = this.atkT;
+			const up = k < 0.75 ? k / 0.75 : Math.max(0, 1 - (k - 0.75) / 0.15);
+			const down = k >= 0.75 ? Math.min(1, (k - 0.75) / 0.15) * Math.max(0, 1 - (k - 1.1) / 0.5) : 0;
+			l += -0.25 * up + 0.45 * down;
+		}
+		if (this.state === 'charge') l -= 0.14;
+		if (this.convulse > 0) l += Math.sin(this.game.world.t * 45) * 0.1;
+		return l;
 	}
 }

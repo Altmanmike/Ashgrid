@@ -8,17 +8,19 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Audio } from './audio.js';
 import { World } from './world.js';
+import { CARTE, nx, nz, oldKey } from './carte.js';
 import { Player } from './player.js';
 import { Enemy } from './enemies.js';
 import { Lineman } from './lineman.js';
 import { buildIcons } from './icones.js';
+import { loadMonsters } from './modeles.js';
 import { Fx } from './fx.js';
 import { ITEMS, TUNING, START_INV, START_MAG, SLOTS, HEROES, RECIPES, NEAR_MISS, STORES, START_COFFRE, hero } from './data.js';
 
 const $ = (id) => document.getElementById(id);
 const URLP = new URLSearchParams(location.search);
 const AUTO = URLP.has('auto');            // démarrage direct (tests, photos)
-const SAVE_KEY = 'ashgrid_save_v3';
+const SAVE_KEY = 'ashgrid_save_v4';   // v4 : carte agrandie, les anciennes positions ne valent plus
 
 // Image finale : grain, vignette, léger décalage des couleurs, voile rouge des blessures.
 const FinalShader = {
@@ -75,6 +77,7 @@ class Game {
 		this._renderer();
 		this.audio = new Audio();
 		this.world = new World(this.scene, this.audio);
+		loadMonsters();   // les ennemis prennent leur modèle dès qu'il est arrivé
 		if (URLP.has('eclair')) this.world.forceFlash = +URLP.get('eclair');   // test : éclair figé
 	}
 
@@ -96,11 +99,14 @@ class Game {
 		this.scene.add(hemi);
 		const moon = this.moon = new THREE.DirectionalLight(0x8ea6d8, 0.55);
 		moon.position.set(4, 40, -20);
-		moon.target.position.set(42, 0, 20);
+		const MW = CARTE[0].length, MH = CARTE.length;
+		moon.target.position.set(MW / 2, 0, MH / 2);
+		moon.position.set(MW / 2 - 38, 40, MH / 2 - 40);   // même direction qu'avant l'agrandissement
 		moon.castShadow = true;
 		moon.shadow.mapSize.set(2048, 2048);
 		const sc = moon.shadow.camera;
-		sc.left = -50; sc.right = 50; sc.top = 50; sc.bottom = -50; sc.near = 1; sc.far = 120;
+		const half = Math.max(MW, MH) / 2 + 8;
+		sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = 160;
 		moon.shadow.bias = -0.0005;
 		moon.shadow.normalBias = 0.03;
 		this.scene.add(moon, moon.target);
@@ -134,7 +140,7 @@ class Game {
 		if (URLP.get('heros')) this.heroId = URLP.get('heros');
 		this.setHero(this.heroId);
 		this.fx = new Fx(this.scene);
-		this.enemies = this.world.enemySpawns.map((s) => new Enemy(this, { ...s, dormant: s.id === '2,7' }));
+		this.enemies = this.world.enemySpawns.map((s) => new Enemy(this, { ...s, dormant: oldKey(...s.id.split(',').map(Number)) === '2,7' }));
 		if (this.world.bossSpawn) { this.boss = new Lineman(this, this.world.bossSpawn); this.enemies.push(this.boss); }
 		for (const it of START_INV) this.addItem(it.type, it.n);
 		this._inputs();
@@ -159,7 +165,7 @@ class Game {
 				B.dormant = false; B.rising = 0; B._lie(0); B.shieldMesh.visible = true;
 				for (let k = 0; k < +(URLP.get('relais') || 0); k++) this.cutRelay(this.world.relays[k]);
 				B.convulse = 0; B.state = bossT; B.atkT = +(URLP.get('t') || 0.6);
-				if (URLP.has('figer')) B.update = (dt) => { B._effects(dt); B._pose(dt, 0); };
+				if (URLP.has('figer')) B.update = (dt) => { if (B.skin === undefined) B._skin(); B._effects(dt); B._pose(dt, 0); };
 			}
 			const voir = URLP.get('voir');
 			if (voir) {
@@ -836,9 +842,9 @@ class Game {
 	_bossStep(dt) {
 		const B = this.boss, P = this.player;
 		if (!B) return;
-		if (!this.flags.bossSeen && !B.dead && P.x > 62.2 && this.state === 'play') this.bossIntro();
+		if (!this.flags.bossSeen && !B.dead && P.x > nx(62.2) && this.state === 'play') this.bossIntro();
 		const bar = $('boss');
-		const show = this.flags.bossSeen && !B.dead && P.x > 55.5;
+		const show = this.flags.bossSeen && !B.dead && P.x > nx(55.5);
 		bar.style.opacity = show || (B.dead && this.bossBarT > 0) ? 1 : 0;
 		this.bossBarT = Math.max(0, (this.bossBarT || 0) - dt);
 		$('bossFill').style.width = Math.max(0, B.hp / B.maxHp * 100) + '%';
@@ -872,7 +878,8 @@ class Game {
 		if (left === 1) {
 			this.say('Quelque chose gratte dans les caniveaux.', 3.5);
 			// deux Rampeurs sortent des caniveaux, attirés par le vacarme
-			for (const [x, z] of [[64.5, 5.5], [81.5, 31.5]]) {
+			for (const [x0, z0] of [[64.5, 5.5], [81.5, 31.5]]) {
+				const x = nx(x0), z = nz(z0);
 				const e = new Enemy(this, { type: 'skitter', x, z, id: 'sub' + x });
 				e.state = 'chase'; e.target = { x: this.player.x, z: this.player.z }; e.noticed = true;
 				this.enemies.push(e);

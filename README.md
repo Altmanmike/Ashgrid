@@ -73,6 +73,8 @@ Un objet se pose tout seul sur ce qui l'entoure : à côté d'une épave il va s
 Si tu déplaces un `N`, change aussi sa clé « colonne,ligne » dans `src/data.js`, sinon il n'aura plus de texte.
 
 Garde **84 caractères par ligne** et ne touche pas à la bordure de `B`.
+
+Ce plan est **agrandi au chargement** (84 × 40 → 126 × 60) : une colonne est glissée toutes les deux colonnes et une ligne toutes les deux lignes. Une case glissée prolonge le mur si elle tombe entre deux murs, sinon le sol ; portes, épaves, transformateurs et voiture gardent leur taille. Même contenu, plus d'espace entre les choses. Les coordonnées des documents (`src/data.js`) et celles écrites dans le code restent celles du plan ; les paramètres de test `x` / `z` sont en coordonnées agrandies.
 Les réglages (vitesses, dégâts, points de vie, bruit, durée de la batterie) sont dans `src/data.js`, avec un commentaire sur chaque ligne.
 
 Pour une sauvegarde propre après avoir changé la carte, commence une nouvelle partie.
@@ -85,6 +87,10 @@ Pour une sauvegarde propre après avoir changé la carte, commence une nouvelle 
 | `src/world.js` | construction de la ville depuis la carte, lumières, portes, collisions, chemins |
 | `src/player.js` | le héros (Vesna ou Ruben) : déplacement, caméra par-dessus l'épaule, lampe, animations |
 | `src/enemies.js` | Grillés et Rampeurs : perception, états, attaques |
+| `src/modeles.js` | monstres modélisés (Meshy, riggés, animations Walking / Running) posés sur les ennemis ; repli sur les formes simples si un fichier manque |
+| `assets/monstres/` | `grille.glb` (Grillé), `rampeur.glb` (Rampeur), `monteur.glb` (The Lineman) : modèles de l'auteur, textures réduites (≈ 2,3 Mo chacun) |
+| `src/decor.js` | habillage de la carte agrandie : poubelles, fûts, caisses, pneus, armoires, climatiseurs et caméras de façade, chaises et étagères ; ne pose un objet qui bloque que s'il ne coupe aucun passage |
+| `assets/decor3d/` | 14 modèles CC0 de Poly Haven, regroupés en .glb avec textures 512 px |
 | `src/lineman.js` | The Lineman : modèle, champ de protection, arcs, coups de perche |
 | `src/sousstation.js` | la sous-station : transformateurs, relais, disjoncteur, pylônes, extinction finale |
 | `src/banalisee.js` | la voiture du héros et son coffre, modèles des leurres |
@@ -133,6 +139,6 @@ Ce prototype navigateur valide les sensations ; ses réglages et sa carte se tra
 
 ## Crédits des images
 
-Ciel et matières : [Poly Haven](https://polyhaven.com), licence CC0 (aerial_asphalt_01, brick_4, concrete_floor_worn_001, plastered_wall_04, rusty_metal_02, weathered_brown_planks, kloppenheim_07_puresky). Icônes et écrans d'interface : dessinés par l'auteur avec Gemini.
+Ciel et matières : [Poly Haven](https://polyhaven.com), licence CC0 (aerial_asphalt_01, brick_4, concrete_floor_worn_001, plastered_wall_04, rusty_metal_02, weathered_brown_planks, kloppenheim_07_puresky ; modèles metal_trash_can, old_tyre, cardboard_box_01, Barrel_01, wooden_crate_01, utility_box_02, exterior_aircon_unit, plastic_monobloc_chair_01, SchoolChair_01, steel_frame_shelves_01, WetFloorSign_01, Television_01, power_box_01, security_camera_01). Monstres : modélisés par l'auteur avec Meshy. Icônes et écrans d'interface : dessinés par l'auteur avec Gemini.
 
 Paramètre de test ajouté : `eclair=1` fige un éclair (0 à 1) pour vérifier le ciel et l'éclairage.

@@ -2,6 +2,7 @@
 // disjoncteur général, pylônes et câbles. Méthodes ajoutées au monde (voir world.js).
 import * as THREE from 'three';
 import { signTexture } from './textures.js';
+import { nx, nz } from './carte.js';
 
 const WALLS = new Set(['B', '#']);
 const key = (c, r) => c + ',' + r;
@@ -241,7 +242,7 @@ export const arenaMethods = {
 			this.heights[Math.floor(z) * this.W + Math.floor(x)] = 99;
 			return arms;
 		};
-		const p1 = pylon(62.5, 31.5, 15), p2 = pylon(77.5, 32.5, 15);
+		const p1 = pylon(nx(62.5), nz(31.5), 15), p2 = pylon(nx(77.5), nz(32.5), 15);
 		// câbles aériens qui pendent entre pylônes et vers la ville (au-dessus des toits)
 		const sag = (a, b, drop, rad = 0.03, mat = A.cable) => {
 			const pts = [];
@@ -280,7 +281,7 @@ export const arenaMethods = {
 		// panneaux sur les murs de la cour
 		for (const [x, z, ry] of [[61.98, 11.5, Math.PI / 2], [82.02, 16, -Math.PI / 2], [72, 33.98, Math.PI], [66, 4.02, 0], [55.02, 13, Math.PI / 2]]) {
 			const p = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), A.danger);
-			p.position.set(x, 2.0, z);
+			p.position.set(nx(x, z), 2.0, nz(z, x));
 			p.rotation.y = ry;
 			this.scene.add(p);
 		}

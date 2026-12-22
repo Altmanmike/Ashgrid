@@ -1,0 +1,4 @@
+# Toujours relire les fichiers modifiés (carte, scripts) : pas de cache périmé pendant le prototypage.
+<IfModule mod_headers.c>
+	Header set Cache-Control "no-cache"
+</IfModule>

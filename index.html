@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ASHGRID — prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+	:root { --acc: #3ff4ff; --warn: #ffb02a; --red: #ff3a3a; --ink: #d8d2c4; }
+	* { box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); user-select: none; }
+	canvas { display: block; }
+	.layer { position: fixed; inset: 0; pointer-events: none; }
+	.screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; pointer-events: auto; background: radial-gradient(ellipse at center, rgba(10,8,6,.55), rgba(0,0,0,.92)); }
+	.screen.on { display: flex; }
+	h1.logo { font-size: 92px; letter-spacing: 22px; margin: 0 0 4px 22px; font-weight: 900; color: #e9e2d0; text-shadow: 0 0 18px rgba(63,244,255,.35), 3px 0 rgba(255,40,90,.5), -3px 0 rgba(63,244,255,.5); animation: glitch 4s infinite; }
+	@keyframes glitch { 0%, 92%, 100% { transform: none; } 93% { transform: translateX(4px) skewX(8deg); } 95% { transform: translateX(-3px); } 97% { transform: translateX(2px) skewX(-6deg); } }
+	.sub { letter-spacing: 6px; font-size: 13px; color: #8a8478; margin-bottom: 40px; text-transform: uppercase; }
+	.btn { pointer-events: auto; background: none; border: 1px solid #4a463e; color: var(--ink); padding: 11px 28px; margin: 5px; min-width: 260px; font-size: 15px; letter-spacing: 3px; text-transform: uppercase; cursor: pointer; font-family: inherit; }
+	.btn:hover, .btn:focus { border-color: var(--acc); color: #fff; box-shadow: 0 0 14px rgba(63,244,255,.25) inset; outline: none; }
+	.btn:disabled { opacity: .3; cursor: default; }
+	.keys { font-size: 13px; line-height: 1.9; color: #b8b0a0; max-width: 560px; text-align: left; margin: 18px 0; }
+	.keys b { color: #fff; display: inline-block; min-width: 150px; font-weight: 600; }
+	#hint { position: fixed; bottom: 18%; left: 50%; transform: translateX(-50%); font-size: 15px; letter-spacing: 1px; padding: 6px 14px; background: rgba(0,0,0,.45); border-left: 2px solid var(--acc); opacity: 0; transition: opacity .2s; }
+	#msg { position: fixed; bottom: 9%; left: 50%; transform: translateX(-50%); width: min(780px, 90vw); text-align: center; font-size: 17px; line-height: 1.5; text-shadow: 0 2px 6px #000; opacity: 0; transition: opacity .4s; }
+	#obj { position: fixed; top: 22px; left: 26px; font-size: 13px; letter-spacing: 1px; color: #9a9284; opacity: 0; transition: opacity 1s; }
+	#boss { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); width: 460px; text-align: center; opacity: 0; transition: opacity 0.8s; pointer-events: none; }
+	#boss .bn { font-size: 13px; letter-spacing: 6px; color: #cfd8d8; margin-bottom: 6px; }
+	#boss .bb { height: 7px; background: rgba(20,20,22,0.8); border: 1px solid rgba(160,180,180,0.35); }
+	#boss .bb i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #7a1410, #c8321a); transition: width 0.25s; }
+	#boss.shielded .bb { box-shadow: 0 0 10px rgba(56,224,255,0.7); border-color: #38e0ff; }
+	#boss .bs { font-size: 10px; letter-spacing: 3px; color: #38e0ff; margin-top: 5px; }
+	#obj b { color: var(--warn); font-weight: 600; letter-spacing: 2px; display: block; font-size: 11px; margin-bottom: 2px; }
+	#cross { position: fixed; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; transition: opacity .15s; }
+	#cross i { position: absolute; background: rgba(255,255,255,.85); box-shadow: 0 0 3px #000; }
+	#cross .dot { width: 3px; height: 3px; left: -1.5px; top: -1.5px; background: #ff4a3a; box-shadow: 0 0 6px #f00; }
+	#ammo { position: fixed; right: 34px; bottom: 30px; font-size: 40px; font-weight: 300; letter-spacing: 1px; opacity: 0; transition: opacity .25s; text-shadow: 0 2px 8px #000; }
+	#ammo small { font-size: 18px; color: #8a8478; }
+	#lampw { position: fixed; right: 34px; bottom: 86px; font-size: 12px; letter-spacing: 2px; color: var(--warn); opacity: 0; }
+	#fade { position: fixed; inset: 0; background: #000; opacity: 1; transition: opacity 1.2s; pointer-events: none; }
+	/* inventaire */
+	#inv .wrap { display: grid; grid-template-columns: 300px 470px; gap: 34px; align-items: start; }
+	#inv h2, #note h2 { font-weight: 300; letter-spacing: 8px; margin: 0 0 18px; font-size: 20px; color: #fff; }
+	.status { border: 1px solid #2e2b26; padding: 16px; background: rgba(0,0,0,.4); }
+	.status .cond { font-size: 26px; letter-spacing: 6px; font-weight: 700; margin: 6px 0 10px; }
+	.status canvas { width: 100%; height: 70px; border: 1px solid #1d1b18; background: #020604; }
+	.status .line { font-size: 13px; color: #9a9284; margin-top: 8px; letter-spacing: 1px; }
+	.grid { display: grid; grid-template-columns: repeat(4, 110px); gap: 8px; }
+	.slot { height: 104px; border: 1px solid #36322b; background: rgba(15,13,11,.75); position: relative; cursor: pointer; padding: 8px; font-size: 11px; color: #a8a090; }
+	.slot.sel { border-color: var(--acc); box-shadow: 0 0 12px rgba(63,244,255,.3) inset; color: #fff; }
+	.slot.empty { cursor: default; opacity: .45; }
+	.slot .ic { font-size: 34px; text-align: center; margin: 4px 0 6px; color: #e8dcc0; }
+	.slot .n { position: absolute; right: 7px; bottom: 5px; font-size: 16px; color: #fff; }
+	.slot.key .ic { color: #6fd8ff; }
+	.slot .icn { display: block; width: 62px; height: 62px; margin: -2px auto 2px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.8)); }
+	.slot.key .icn { filter: drop-shadow(0 0 5px rgba(63,244,255,.35)) drop-shadow(0 3px 4px rgba(0,0,0,.8)); }
+	#chestBox .slot .icn { width: 38px; height: 38px; margin: 0 auto 1px; }
+	.desc { margin-top: 14px; min-height: 64px; font-size: 14px; line-height: 1.5; color: #c8c0b0; }
+	.desc b { display: block; color: #fff; letter-spacing: 2px; margin-bottom: 4px; }
+	.acts .btn { min-width: 0; padding: 8px 16px; font-size: 12px; }
+	#note .paper { width: min(620px, 88vw); background: #d8cfb8; color: #241e16; padding: 34px 40px; font-family: Georgia, "Times New Roman", serif; font-size: 17px; line-height: 1.65; white-space: pre-wrap; box-shadow: 0 10px 60px #000; transform: rotate(-.6deg); }
+	#note .paper h3 { margin: 0 0 14px; font-family: "Courier New", monospace; letter-spacing: 2px; font-size: 16px; text-transform: uppercase; }
+	#end .stats { font-size: 15px; line-height: 2; margin: 10px 0 26px; letter-spacing: 1px; }
+	#dead h1 { color: #b01818; letter-spacing: 16px; font-size: 54px; font-weight: 300; text-shadow: 0 0 30px #600; }
+	.slot.comb { border-color: var(--warn); box-shadow: 0 0 12px rgba(255,176,42,.35) inset; }
+	#chestName { font-size: 15px; letter-spacing: 5px; }
+	#chestName small { display: block; font-size: 11px; letter-spacing: 3px; color: #9a9284; margin-top: 6px; }
+	#chestBox .grid { grid-template-columns: repeat(4, 66px); max-height: 470px; overflow-y: auto; }
+	#chestBox .slot { height: 74px; font-size: 9px; padding: 4px; }
+	#chestBox .slot .ic { font-size: 22px; margin: 2px 0 3px; }
+	/* choix du personnage */
+	#hero { background: linear-gradient(90deg, rgba(0,0,0,.9) 0%, rgba(0,0,0,.6) 34%, rgba(0,0,0,0) 60%); align-items: flex-start; padding-left: 7vw; }
+	#hero h2 { font-weight: 300; letter-spacing: 8px; margin: 0 0 22px; font-size: 18px; color: #9a9284; }
+	#hero .pick { display: flex; gap: 10px; margin-bottom: 22px; }
+	#hero .pick .btn { min-width: 170px; }
+	#hero .pick .btn.sel { border-color: var(--acc); color: #fff; box-shadow: 0 0 14px rgba(63,244,255,.25) inset; }
+	#heroName { font-size: 34px; letter-spacing: 4px; color: #fff; font-weight: 300; margin-bottom: 10px; }
+	#heroDesc { max-width: 420px; font-size: 15px; line-height: 1.6; color: #b8b0a0; margin-bottom: 30px; min-height: 72px; }
+	#loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; letter-spacing: 6px; font-size: 13px; color: #6a665e; background: #000; }
+	.small { font-size: 12px; color: #6a665e; letter-spacing: 1px; margin-top: 26px; text-align: center; max-width: 620px; line-height: 1.6; }
+	/* illustrations (assets/interface) */
+	.screen > .bg { position: absolute; inset: -3%; z-index: -1; background-size: cover; background-position: center; pointer-events: none; }
+	.screen > .bg.drift { animation: drift 46s ease-in-out infinite alternate; }
+	@keyframes drift { from { transform: scale(1.0) translate(0, 0); } to { transform: scale(1.08) translate(-1.5%, -1%); } }
+	img.logoimg { width: min(560px, 42vw); margin: 0 0 6px -10px; animation: glitch 5s infinite; filter: drop-shadow(0 4px 14px rgba(0,0,0,.9)); }
+	#title::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.82) 0%, rgba(0,0,0,.5) 34%, rgba(0,0,0,0) 62%), linear-gradient(0deg, rgba(0,0,0,.55), rgba(0,0,0,0) 35%); }
+	#title { background: #000; align-items: flex-start; padding-left: 7vw; }
+	#title .sub { margin: 0 0 34px 6px; }
+	#title .btn { margin-left: 0; }
+	#title .small { text-align: left; margin-left: 0; max-width: 420px; }
+	#loading { background: linear-gradient(0deg, rgba(0,0,0,.75), rgba(0,0,0,0) 40%), url(assets/interface/chargement.png) center / cover, #000; align-items: flex-end !important; padding-bottom: 9vh; color: #9ab8c0 !important; }
+	#hero { background: linear-gradient(90deg, rgba(0,0,0,.92) 0%, rgba(0,0,0,.7) 38%, rgba(0,0,0,.15) 70%) !important; }
+	#hero > .bg { filter: blur(5px) brightness(.32) saturate(.8); }
+	#heroPortrait { position: absolute; right: 5vw; bottom: 0; height: 94vh; z-index: -1; -webkit-mask-image: radial-gradient(ellipse 62% 68% at 52% 42%, #000 58%, transparent 100%); mask-image: radial-gradient(ellipse 62% 68% at 52% 42%, #000 58%, transparent 100%); transition: opacity .35s; }
+	#dead { background: none; }
+	#end { background: linear-gradient(0deg, rgba(0,0,0,.92) 0%, rgba(0,0,0,.55) 38%, rgba(0,0,0,0) 62%); justify-content: flex-end; padding-bottom: 6vh; }
+	#end img.logoimg { width: min(420px, 34vw); margin: 0; }
+	#end .stats { margin: 4px 0 16px; text-align: center; }
+	#note .paper { background: url(assets/interface/papier.png) center / cover, #d8cfb8 !important; padding: 56px 64px 60px !important; min-height: min(70vh, 760px); max-height: 88vh; overflow-y: auto; }
+	.slot .icn.drawn { width: 72px; height: 72px; margin: -6px auto 0; }
+	#chestBox .slot .icn.drawn { width: 44px; height: 44px; margin: -3px auto 0; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+<div id="loading">CHARGEMENT…</div>
+
+<div class="layer">
+	<div id="obj"><b>OBJECTIF</b><span></span></div>
+	<div id="cross"><i class="dot"></i><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i></div>
+	<div id="hint"></div>
+	<div id="boss"><div class="bn">THE LINEMAN</div><div class="bb"><i id="bossFill"></i></div><div class="bs" id="bossShield"></div></div>
+	<div id="msg"></div>
+	<div id="lampw">LAMPE FAIBLE</div>
+	<div id="ammo">7 <small>/ 5</small></div>
+</div>
+<div id="fade"></div>
+
+<div id="title" class="screen">
+	<div class="bg drift" style="background-image:url(assets/interface/fond_titre.png)"></div>
+	<img class="logoimg" src="assets/interface/logo_alpha.png" alt="ASHGRID">
+	<div class="sub">Saltmarrow · prototype de sensations</div>
+	<button class="btn" id="bNew">Nouvelle partie</button>
+	<button class="btn" id="bLoad">Continuer</button>
+	<button class="btn" id="bKeys">Commandes</button>
+	<div class="small">Prototype : formes provisoires, sons et lumière soignés. Casque recommandé. Le son est la moitié du jeu.</div>
+</div>
+
+<div id="keys" class="screen">
+	<h2 style="letter-spacing:8px;font-weight:300">COMMANDES</h2>
+	<div class="keys">
+		<b>Z Q S D / W A S D</b> se déplacer (marcher, silencieux)<br>
+		<b>Maj</b> courir (bruyant)<br>
+		<b>Souris</b> regarder<br>
+		<b>Clic droit (maintenir)</b> viser — la mire se resserre si vous restez immobile<br>
+		<b>Clic gauche</b> tirer en visant · coup de couteau sinon<br>
+		<b>R</b> recharger<br>
+		<b>F</b> allumer / éteindre la lampe d'épaule<br>
+		<b>E</b> ouvrir, ramasser, lire, sauvegarder<br>
+		<b>Tab / I</b> inventaire (8 cases)<br>
+	<b>C</b> (dans l'inventaire) combiner deux objets<br>
+		<b>Échap</b> pause
+	</div>
+	<button class="btn" data-back>Retour</button>
+</div>
+
+<div id="hero" class="screen">
+	<div class="bg" style="background-image:url(assets/interface/fond_titre.png)"></div>
+	<img id="heroPortrait" src="assets/interface/portrait_vesna.png" alt="">
+	<h2>CHOIX DU PERSONNAGE</h2>
+	<div class="pick">
+		<button class="btn" data-hero="vesna">Vesna Hale</button>
+		<button class="btn" data-hero="ruben">Ruben Haske</button>
+	</div>
+	<div id="heroName"></div>
+	<div id="heroDesc"></div>
+	<button class="btn" id="bGo">Entrer dans Saltmarrow</button>
+	<button class="btn" id="bHeroBack">Retour</button>
+</div>
+
+<div id="pause" class="screen">
+	<h2 style="letter-spacing:10px;font-weight:300">PAUSE</h2>
+	<button class="btn" id="bResume">Reprendre</button>
+	<button class="btn" id="bPLoad">Charger la sauvegarde</button>
+	<button class="btn" id="bPKeys">Commandes</button>
+	<button class="btn" id="bQuit">Quitter vers le titre</button>
+</div>
+
+<div id="inv" class="screen">
+	<div class="wrap">
+		<div id="chestBox" style="display:none">
+			<h2 id="chestName">MALLE</h2>
+			<div class="grid" id="chestGrid"></div>
+		</div>
+		<div id="statusBox">
+			<h2>ÉTAT</h2>
+			<div class="status">
+				<div class="cond" id="cond">BIEN</div>
+				<canvas id="ecg" width="300" height="70"></canvas>
+				<div class="line" id="invAmmo"></div>
+				<div class="line" id="invLamp"></div>
+			</div>
+		</div>
+		<div>
+			<h2 id="invTitle">INVENTAIRE</h2>
+			<div class="grid" id="grid"></div>
+			<div class="desc" id="desc"></div>
+			<div class="acts">
+				<button class="btn" id="bUse">Utiliser</button>
+				<button class="btn" id="bComb">Combiner (C)</button>
+				<button class="btn" id="bStore" style="display:none">Ranger (X)</button>
+				<button class="btn" id="bDrop">Jeter</button>
+				<button class="btn" id="bClose">Fermer (Tab)</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div id="note" class="screen">
+	<div class="paper"><h3 id="noteT"></h3><div id="noteX"></div></div>
+	<div class="small">E ou clic pour fermer</div>
+</div>
+
+<div id="dead" class="screen">
+	<div class="bg" style="background-image:url(assets/interface/fond_mort.png)"></div>
+	<h1 id="deadT">VOUS ÊTES MORTE</h1>
+	<button class="btn" id="bDLoad">Charger la sauvegarde</button>
+	<button class="btn" id="bDNew">Recommencer</button>
+</div>
+
+<div id="end" class="screen">
+	<div class="bg drift" style="background-image:url(assets/interface/fond_fin.png)"></div>
+	<img class="logoimg" src="assets/interface/logo_alpha.png" alt="ASHGRID">
+	<div class="sub">Le Réseau est tombé. Saltmarrow s'est éteinte.</div>
+	<div class="stats" id="endStats"></div>
+	<button class="btn" id="bEnd">Retour au titre</button>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

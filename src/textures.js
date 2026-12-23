@@ -296,3 +296,122 @@ export function loadRealTextures(T) {
 	}
 	return Promise.all(jobs).then(() => done);
 }
+
+// --- textures d'effets (fumée, flamme, éclaboussure, éclair du canon) ---------------
+
+function _rnd(seed) {
+	let s = seed >>> 0;
+	return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// Bouffée de fumée : amas de taches douces, bord irrégulier.
+export function smokeTexture(seed = 1) {
+	const c = document.createElement('canvas');
+	c.width = c.height = 128;
+	const x = c.getContext('2d');
+	const R = _rnd(seed * 7919);
+	for (let i = 0; i < 26; i++) {
+		const a = R() * Math.PI * 2, d = Math.pow(R(), 0.7) * 34;
+		const px = 64 + Math.cos(a) * d, py = 64 + Math.sin(a) * d, r = 14 + R() * 26;
+		const g = x.createRadialGradient(px, py, 0, px, py, r);
+		const v = 200 + Math.floor(R() * 55);
+		g.addColorStop(0, `rgba(${v},${v},${v},${0.16 + R() * 0.14})`);
+		g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+		x.fillStyle = g;
+		x.fillRect(0, 0, 128, 128);
+	}
+	// fondu radial pour ne jamais voir le bord du carré
+	x.globalCompositeOperation = 'destination-in';
+	const m = x.createRadialGradient(64, 64, 20, 64, 64, 64);
+	m.addColorStop(0, 'rgba(0,0,0,1)');
+	m.addColorStop(1, 'rgba(0,0,0,0)');
+	x.fillStyle = m;
+	x.fillRect(0, 0, 128, 128);
+	return new THREE.CanvasTexture(c);
+}
+
+// Langue de flamme : goutte allongée, cœur blanc, bords déchiquetés.
+export function flameTexture(seed = 1) {
+	const c = document.createElement('canvas');
+	c.width = 64; c.height = 128;
+	const x = c.getContext('2d');
+	const R = _rnd(seed * 104729);
+	for (let i = 0; i < 18; i++) {
+		const t = R();
+		const py = 112 - t * 96, w = (1 - t) * 22 + 4;
+		const px = 32 + (R() - 0.5) * w * 0.8;
+		const g = x.createRadialGradient(px, py, 0, px, py, w);
+		g.addColorStop(0, `rgba(255,${200 + Math.floor((1 - t) * 55)},${120 + Math.floor((1 - t) * 120)},${0.35 + (1 - t) * 0.4})`);
+		g.addColorStop(0.5, `rgba(255,${110 + Math.floor((1 - t) * 60)},20,${0.18 + (1 - t) * 0.2})`);
+		g.addColorStop(1, 'rgba(255,60,0,0)');
+		x.fillStyle = g;
+		x.fillRect(0, 0, 64, 128);
+	}
+	return new THREE.CanvasTexture(c);
+}
+
+// Éclaboussure de sang vue de face : tache centrale, gouttes, traînées.
+export function splatTexture(seed = 1, color = [70, 4, 4]) {
+	const c = document.createElement('canvas');
+	c.width = c.height = 128;
+	const x = c.getContext('2d');
+	const R = _rnd(seed * 31337);
+	const [r, g, b] = color;
+	const blob = (px, py, rad, a) => {
+		x.fillStyle = `rgba(${r},${g},${b},${a})`;
+		x.beginPath();
+		const n = 9;
+		for (let k = 0; k <= n; k++) {
+			const an = k / n * Math.PI * 2, rr = rad * (0.75 + R() * 0.5);
+			k ? x.lineTo(px + Math.cos(an) * rr, py + Math.sin(an) * rr) : x.moveTo(px + Math.cos(an) * rr, py + Math.sin(an) * rr);
+		}
+		x.fill();
+	};
+	blob(64, 64, 18 + R() * 8, 0.92);
+	for (let i = 0; i < 7; i++) blob(64 + (R() - 0.5) * 30, 64 + (R() - 0.5) * 30, 6 + R() * 8, 0.85);
+	for (let i = 0; i < 26; i++) {
+		const a = R() * Math.PI * 2, d = 22 + R() * 36;
+		blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 1 + R() * 3.5, 0.9);
+	}
+	x.strokeStyle = `rgba(${r},${g},${b},0.8)`;
+	x.lineCap = 'round';
+	for (let i = 0; i < 6; i++) {
+		const a = R() * Math.PI * 2, d0 = 14, d1 = 30 + R() * 28;
+		x.lineWidth = 1 + R() * 2.5;
+		x.beginPath();
+		x.moveTo(64 + Math.cos(a) * d0, 64 + Math.sin(a) * d0);
+		x.lineTo(64 + Math.cos(a) * d1, 64 + Math.sin(a) * d1);
+		x.stroke();
+	}
+	return new THREE.CanvasTexture(c);
+}
+
+// Éclair de bouche : étoile à branches irrégulières.
+export function flashTexture() {
+	const c = document.createElement('canvas');
+	c.width = c.height = 128;
+	const x = c.getContext('2d');
+	const R = _rnd(4242);
+	x.translate(64, 64);
+	x.globalCompositeOperation = 'lighter';
+	for (let i = 0; i < 7; i++) {
+		x.save();
+		x.rotate(i / 7 * Math.PI * 2 + R() * 0.4);
+		const L = 34 + R() * 28;
+		const g = x.createLinearGradient(0, 0, L, 0);
+		g.addColorStop(0, 'rgba(255,240,200,0.9)');
+		g.addColorStop(1, 'rgba(255,120,20,0)');
+		x.fillStyle = g;
+		x.beginPath();
+		x.moveTo(0, -6); x.lineTo(L, 0); x.lineTo(0, 6);
+		x.fill();
+		x.restore();
+	}
+	const g = x.createRadialGradient(0, 0, 0, 0, 0, 30);
+	g.addColorStop(0, 'rgba(255,255,235,1)');
+	g.addColorStop(0.4, 'rgba(255,190,90,0.7)');
+	g.addColorStop(1, 'rgba(255,100,10,0)');
+	x.fillStyle = g;
+	x.fillRect(-64, -64, 128, 128);
+	return new THREE.CanvasTexture(c);
+}

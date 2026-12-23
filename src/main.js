@@ -140,6 +140,8 @@ class Game {
 		if (URLP.get('heros')) this.heroId = URLP.get('heros');
 		this.setHero(this.heroId);
 		this.fx = new Fx(this.scene);
+		this.fx.world = this.world;
+		this.world.fx = this.fx;
 		this.enemies = this.world.enemySpawns.map((s) => new Enemy(this, { ...s, dormant: oldKey(...s.id.split(',').map(Number)) === '2,7' }));
 		if (this.world.bossSpawn) { this.boss = new Lineman(this, this.world.bossSpawn); this.enemies.push(this.boss); }
 		for (const it of START_INV) this.addItem(it.type, it.n);
@@ -155,6 +157,14 @@ class Game {
 			if (URLP.has('pitch')) this.player.pitch = +URLP.get('pitch');
 			if (URLP.get('lampe') === '0') this.player.lampOn = false;
 			this.input.aim = URLP.has('aim') ? 1 : 0;
+			// « tir=N » : N coups de feu pour tester les effets
+			if (URLP.has('decor')) setTimeout(() => console.log('DECOR', this.world.decorPlan.length, this.world.decorCount, JSON.stringify(this.world.decorPlan.reduce((a, d) => { a[d.id] = (a[d.id] || 0) + 1; return a; }, {})), JSON.stringify(this.world.decorPlan.filter((d) => ['car', 'car2', 'busstop', 'dumpster', 'hbed', 'dinerbooth', 'vending', 'booth'].includes(d.id)).map((d) => [d.id, d.c, d.r]))), 6000);
+			for (let k = 0; k < +(URLP.get('tir') || 0); k++) setTimeout(() => { this.mag = Math.max(this.mag, 1); this.player.anim = null; this.fireCd = 0; this.trigger(); }, 1500 + k * 320);
+			// « sang=N » : N gerbes de sang à 2 m devant le joueur, projetées vers l'avant
+			for (let k = 0; k < +(URLP.get('sang') || 0); k++) setTimeout(() => {
+				const P = this.player, f = new THREE.Vector3(-Math.sin(P.yaw), 0.1, -Math.cos(P.yaw));
+				this.fx.blood(new THREE.Vector3(P.x - Math.sin(P.yaw) * 2, 1.3, P.z - Math.cos(P.yaw) * 2), f, 1.4);
+			}, 1200 + k * 250);
 			// réglages de test : cacher un élément, poser un monstre devant, ouvrir un écran
 			for (const k of (URLP.get('cacher') || '').split(',').filter(Boolean)) if (this.world[k]) this.world[k].visible = false;
 			// boss de test : « boss=charge|melee|chase », « relais=2 » relais déjà coupés, « t=0.6 » temps dans l'attaque
@@ -729,7 +739,7 @@ class Game {
 		d.addScaledVector(right, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).normalize();
 		const o = this.camera.position.clone();
 		const wall = this.world.ray(o, d, 60);
-		let best = null;
+		let best = null, end = o.clone().addScaledVector(d, 40);
 		for (const e of this.enemies) {
 			const h = e.hit(o, d);
 			if (h && (!best || h.dist < best.dist)) best = h;
@@ -737,17 +747,21 @@ class Game {
 		if (best && (!wall || best.dist < wall.dist)) {
 			this.stats.hits++;
 			const p = o.clone().addScaledVector(d, best.dist);
+			end = p;
 			const dmg = TUNING.dmg * (best.part === 'head' ? TUNING.headMul : best.part === 'legs' ? 0.8 : 1);
 			if (best.enemy.shielded) this.fx.impact(p, d.clone().negate(), 'metal');
-			else this.fx.blood(p, d);
+			else this.fx.blood(p, d, best.part === 'head' ? 1.6 : best.enemy.type === 'skitter' ? 0.7 : 1);
 			if (best.part === 'head') this.audio.play('flesh', p, { vol: 1, rate: 0.7 });
 			best.enemy.damage(dmg, best.part, P);
 		} else if (wall) {
+			end = wall.point;
 			this.fx.impact(wall.point, wall.normal, wall.kind);
 			this.audio.play('impact', wall.point, { vol: 0.6, rate: wall.kind === 'metal' ? 1.5 : 1 });
 		}
 		const m = P.muzzleWorld();
-		this.fx.muzzle(m);
+		this.fx.muzzle(m, d);
+		this.fx.tracer(m, end);
+		this.fx.shell(m, P.yaw);
 		P.flash.position.copy(m);
 		P.flash.intensity = 60;
 		P.recoil = 1;

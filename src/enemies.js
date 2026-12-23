@@ -227,6 +227,7 @@ export class Enemy {
 		if (head) this.canRise = false;
 		this.riseT = this.canRise && !this.rose ? 7 + Math.random() * 6 : -1;
 		this.wireMat.emissiveIntensity = 0.2;
+		if (g.fx) g.fx.pool(this.x, this.z, this.type === 'skitter' ? 0.8 : 1.3);
 	}
 
 	_notice(from, silent = false) {

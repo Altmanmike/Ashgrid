@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CARTE, OC, OR, oldKey, nx, nz } from './carte.js';
 import { meteoMethods } from './meteo.js';
 import { decorMethods } from './decor.js';
-import { loadRealTextures, buildTextures, windowsTexture, signTexture, softDot, fenceTexture, fbm } from './textures.js';
+import { loadRealTextures, buildTextures, windowsTexture, signTexture, softDot, flameTexture, fenceTexture, fbm } from './textures.js';
 import { ITEMS, DOOR_NEEDS } from './data.js';
 import { arenaMethods } from './sousstation.js';
 import { carMethods, decoyMesh } from './banalisee.js';
@@ -584,16 +584,21 @@ export class World {
 		const light = new THREE.PointLight(0xff7a2a, 14, 11, 1.6);
 		light.position.set(x, 1.3, z);
 		this.scene.add(light);
-		// flammes : quelques taches additives qui dansent
-		const tex = softDot('rgba(255,210,140,1)', 'rgba(255,80,10,0)');
+		// flammes : langues déchiquetées qui montent, tournent et rougissent en s'éteignant
+		this._flameTex = this._flameTex || [1, 2, 3].map((s) => flameTexture(s));
 		const flames = [];
-		for (let k = 0; k < 6; k++) {
-			const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: 0xffffff }));
+		for (let k = 0; k < 11; k++) {
+			const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this._flameTex[k % 3], blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: 0xffffff }));
 			s.position.set(x, 0.95, z);
 			this.scene.add(s);
-			flames.push({ s, ph: Math.random() * 10 });
+			flames.push({ s, ph: Math.random() * 10, sp: 1.3 + Math.random() * 0.9, ox: (Math.random() - 0.5) * 0.3, oz: (Math.random() - 0.5) * 0.3 });
 		}
-		this.fires.push({ x, z, flames, light });
+		// braises incandescentes au fond du fût
+		const bed = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(255,170,80,1)', 'rgba(255,60,0,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+		bed.position.set(x, 0.92, z);
+		bed.scale.set(0.75, 0.35, 1);
+		this.scene.add(bed);
+		this.fires.push({ x, z, flames, light, bed, emb: Math.random(), smk: Math.random() });
 		this.lights.push({ light, base: 14, mode: 'fire', ph: Math.random() * 10 });
 		this.audio.loop('fire', { x, y: 1, z }, { vol: 0.35, ref: 1.5, rev: 0.2 });
 	}
@@ -1180,16 +1185,6 @@ export class World {
 		this.dust = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.035, color: 0x9a8a72, transparent: true, opacity: 0.35, depthWrite: false, map: softDot(), blending: THREE.AdditiveBlending }));
 		this.dust.frustumCulled = false;
 		this.scene.add(this.dust);
-		// fumée du porteur
-		this.smoke = [];
-		if (this.smokeAt) {
-			const tex = softDot('rgba(150,150,150,0.5)', 'rgba(120,120,120,0)');
-			for (let k = 0; k < 14; k++) {
-				const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, color: 0x5a5856 }));
-				this.scene.add(s);
-				this.smoke.push({ s, t: k / 14 * 4 });
-			}
-		}
 	}
 
 	// --- mise à jour ---------------------------------------------------------------
@@ -1217,22 +1212,33 @@ export class World {
 			if (L.mat) L.mat.emissiveIntensity = L.emis * f;
 			if (L.basic) L.basic.opacity = Math.max(0.08, f);
 		}
+		const near = (x, z, r) => player && (player.x - x) ** 2 + (player.z - z) ** 2 < r * r;
 		for (const F of this.fires) {
+			const gust = Math.sin(t * 0.7 + F.x) * 0.5 + Math.sin(t * 1.9 + F.z) * 0.3;
 			for (const fl of F.flames) {
-				const p = (t * 1.6 + fl.ph) % 1;
-				fl.s.position.set(F.x + Math.sin(fl.ph * 3 + t * 2) * 0.08, 0.9 + p * 0.7, F.z + Math.cos(fl.ph * 2 + t * 2.4) * 0.08);
-				const s = (1 - p) * 0.7 + 0.15;
-				fl.s.scale.set(s, s * 1.3, 1);
-				fl.s.material.opacity = (1 - p) * 0.9;
-				fl.s.material.color.setHSL(0.07 - p * 0.05, 1, 0.5 + (1 - p) * 0.2);
+				const p = (t * fl.sp + fl.ph) % 1;
+				const lean = p * p * (0.18 + gust * 0.12);
+				fl.s.position.set(F.x + fl.ox * (1 - p) + Math.sin(fl.ph * 3 + t * 6) * 0.05 * p + lean, 0.92 + p * 0.95, F.z + fl.oz * (1 - p) + Math.cos(fl.ph * 2 + t * 5) * 0.05 * p + lean * 0.3);
+				const s = (1 - p * 0.75) * 0.55 * (0.8 + 0.2 * Math.sin(t * 17 + fl.ph));
+				fl.s.scale.set(s, s * (1.6 + p * 0.6), 1);
+				fl.s.material.rotation = Math.sin(t * 3 + fl.ph) * 0.25 - lean * 0.8;
+				fl.s.material.opacity = Math.min(1, (1 - p) * 1.4) * Math.min(1, p * 8) * 0.85;
+				fl.s.material.color.setHSL(0.09 - p * 0.07, 1, 0.62 - p * 0.22);
+			}
+			F.bed.material.opacity = 0.7 + 0.3 * Math.sin(t * 9 + F.x * 3) * Math.sin(t * 4.1);
+			// braises et fumée : seulement près du joueur (pas de particules perdues ailleurs)
+			if (this.fx && near(F.x, F.z, 28)) {
+				F.emb -= dt;
+				if (F.emb <= 0) { F.emb = 0.08 + Math.random() * 0.2; this.fx.ember(new THREE.Vector3(F.x + (Math.random() - 0.5) * 0.4, 1.05, F.z + (Math.random() - 0.5) * 0.4)); }
+				F.smk -= dt;
+				if (F.smk <= 0) { F.smk = 0.28 + Math.random() * 0.2; this.fx.plume(new THREE.Vector3(F.x + (Math.random() - 0.5) * 0.2, 1.75, F.z + (Math.random() - 0.5) * 0.2), 0.3, 4 + Math.random() * 2, 0.42, 0xc0602a); }
 			}
 		}
-		for (const sm of this.smoke) {
-			sm.t = (sm.t + dt) % 4;
-			const p = sm.t / 4;
-			sm.s.position.set(this.smokeAt.x + Math.sin(sm.t * 2) * 0.2 + p * 1.5, this.smokeAt.y + p * 4, this.smokeAt.z + p * 0.5);
-			sm.s.scale.setScalar(0.4 + p * 2.2);
-			sm.s.material.opacity = Math.sin(p * Math.PI) * 0.35;
+		for (const f of this.anim) f(t);
+		// fumée noire du moteur mort du porteur
+		if (this.smokeAt && this.fx && near(this.smokeAt.x, this.smokeAt.z, 40)) {
+			this.smokeT = (this.smokeT || 0) - dt;
+			if (this.smokeT <= 0) { this.smokeT = 0.16 + Math.random() * 0.1; this.fx.plume(this.smokeAt.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, 0, (Math.random() - 0.5) * 0.3)), 0.35, 5 + Math.random() * 2, 0.4); }
 		}
 		for (const it of this.items) {
 			if (it.taken) continue;

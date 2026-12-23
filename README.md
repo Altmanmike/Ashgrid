@@ -90,7 +90,7 @@ Pour une sauvegarde propre après avoir changé la carte, commence une nouvelle 
 | `src/modeles.js` | monstres modélisés (Meshy, riggés, animations Walking / Running) posés sur les ennemis ; repli sur les formes simples si un fichier manque |
 | `assets/monstres/` | `grille.glb` (Grillé), `rampeur.glb` (Rampeur), `monteur.glb` (The Lineman) : modèles de l'auteur, textures réduites (≈ 2,3 Mo chacun) |
 | `src/decor.js` | habillage de la carte agrandie : poubelles, fûts, caisses, pneus, armoires, climatiseurs et caméras de façade, chaises et étagères ; ne pose un objet qui bloque que s'il ne coupe aucun passage |
-| `assets/decor3d/` | 14 modèles CC0 de Poly Haven, regroupés en .glb avec textures 512 px |
+| `assets/decor3d/` | 104 modèles CC0 de Poly Haven et 44 modèles CC BY de Sketchfab (fichiers `sf_*`) (objets de rue, voitures, garage, clinique, diner, logements, sous-station), regroupés en .glb avec textures 512 px, placés par `src/decor.js` |
 | `src/lineman.js` | The Lineman : modèle, champ de protection, arcs, coups de perche |
 | `src/sousstation.js` | la sous-station : transformateurs, relais, disjoncteur, pylônes, extinction finale |
 | `src/banalisee.js` | la voiture du héros et son coffre, modèles des leurres |
@@ -139,6 +139,55 @@ Ce prototype navigateur valide les sensations ; ses réglages et sa carte se tra
 
 ## Crédits des images
 
-Ciel et matières : [Poly Haven](https://polyhaven.com), licence CC0 (aerial_asphalt_01, brick_4, concrete_floor_worn_001, plastered_wall_04, rusty_metal_02, weathered_brown_planks, kloppenheim_07_puresky ; modèles metal_trash_can, old_tyre, cardboard_box_01, Barrel_01, wooden_crate_01, utility_box_02, exterior_aircon_unit, plastic_monobloc_chair_01, SchoolChair_01, steel_frame_shelves_01, WetFloorSign_01, Television_01, power_box_01, security_camera_01). Monstres : modélisés par l'auteur avec Meshy. Icônes et écrans d'interface : dessinés par l'auteur avec Gemini.
+Ciel et matières : [Poly Haven](https://polyhaven.com), licence CC0 (aerial_asphalt_01, brick_4, concrete_floor_worn_001, plastered_wall_04, rusty_metal_02, weathered_brown_planks, kloppenheim_07_puresky ; modèles metal_trash_can, old_tyre, cardboard_box_01, Barrel_01, wooden_crate_01, utility_box_02, exterior_aircon_unit, plastic_monobloc_chair_01, SchoolChair_01, steel_frame_shelves_01, WetFloorSign_01, Television_01, power_box_01, security_camera_01, trashbag, Barrel_02, barrel_03, barrel_stove, utility_box_01, rusted_wheel_rim_01, rusted_wheel_rim_02, wooden_crate_02, plastic_crate_01, plastic_crate_02, plastic_crate_03, concrete_road_barrier, concrete_road_barrier_02, fire_hydrant, modular_street_seating, plastic_jerrycan, metal_jerrycan, metal_jerrycan_green, propane_tank, small_lpg_tank, cement_bag, spray_paint_bottles_02, baseball_bat, pipe_wrench, boombox, korean_public_payphone_01, korean_fire_extinguisher_01, security_camera_02, security_light, industrial_wall_lamp, fire_alarm, water_manhole_cover, street_lamp_01, street_lamp_02, steel_frame_shelves_02, steel_frame_shelves_03, metal_tool_chest, tool_cart, portable_generator, cleaner_tin_01, oil_tin, small_oil_can_01, spray_paint_bottles, hand_truck, portable_welding_cart, old_military_compressor, metal_toolbox, sledgehammer_01, crowbar_01, plastic_bottle_gallon, plastic_broom, ladder_sectioned_01, medical_box, wheelchair_01, vintage_crutches_01, drawer_cabinet, side_table_01, industrial_pastic_container, clipboard, old_bed_frame, bar_chair_round_01, CashRegister_01, CoffeeCart_01, round_wooden_table_01, wine_bottles_01, jug_01, ArmChair_01, Sofa_01, WoodenChair_01, WoodenTable_01, Shelf_01, television_02, ClassicNightstand_01, wooden_bookshelf_worn, painted_wooden_cabinet, standing_picture_frame_01, wall_clock, hanging_picture_frame_01, dartboard, Rockingchair_01, vintage_radio_transceiver, vintage_microwave, electric_stove, wicker_basket_01, desk_lamp_arm_01, painted_wooden_chair_01, flood_lights, old_military_crate, wooden_military_crate, ammo_box). Monstres : modélisés par l'auteur avec Meshy. Icônes et écrans d'interface : dessinés par l'auteur avec Gemini.
 
-Paramètre de test ajouté : `eclair=1` fige un éclair (0 à 1) pour vérifier le ciel et l'éclairage.
+### Modèles Sketchfab
+
+Téléchargés depuis [Sketchfab](https://sketchfab.com) sous licence Creative Commons Attribution (CC BY 4.0), textures réduites à 512 px pour le jeu (`assets/decor3d/sf_*.glb`) :
+
+- `sf_atm.glb` : « ATM Machine » par local.yany (CC Attribution) — https://sketchfab.com/3d-models/none-a46268e7c6ad4950bf5b346ce3981568
+- `sf_bathtub.glb` : « Bathtub » par roughdominator (CC Attribution) — https://sketchfab.com/3d-models/none-3350f81025974c53808a2efd2b31d4fd
+- `sf_bike.glb` : « Bicycle » par longtail (CC Attribution) — https://sketchfab.com/3d-models/none-25aa85eeba944baea33ce5cde985ca49
+- `sf_booth.glb` : « Phone Booth » par Mountrise (CC Attribution) — https://sketchfab.com/3d-models/none-94fca8c5ac9f4974bd4a02e8f571f493
+- `sf_bunk.glb` : « bunk bed » par filthycent (CC Attribution) — https://sketchfab.com/3d-models/none-ea60847abaaf4662b5f7c75b44f3ce9d
+- `sf_busstop.glb` : « Bus Stop Shelter » par R3indeer (CC Attribution) — https://sketchfab.com/3d-models/none-bca23ba2d6794c4aab20c9a3d6e01b6a
+- `sf_car.glb` : « Abandoned Car » par LeandroAndrade (CC Attribution) — https://sketchfab.com/3d-models/none-c25ccc5a116342218d02dd57607e3f71
+- `sf_car_2.glb` : « Abandoned car » par cirnoB (CC Attribution) — https://sketchfab.com/3d-models/none-e6eb97a68d13436093ebe6dcb188e774
+- `sf_cart.glb` : « Shopping cart » par sebastianramirez3d (CC Attribution) — https://sketchfab.com/3d-models/none-8b2de85475184aa3a7fa9f244307dadf
+- `sf_cone.glb` : « Traffic cone (Game ready) » par PT34 (CC Attribution) — https://sketchfab.com/3d-models/none-8cdac192abd044988c314eeb6377a3a0
+- `sf_counter.glb` : « Counter Top Hatch » par RBG_illustrations (CC Attribution) — https://sketchfab.com/3d-models/none-cab7ddf5f4914f6ab9c72e9716c43c15
+- `sf_desk.glb` : « Office Desk - 18MB » par ahmagh2e (CC Attribution) — https://sketchfab.com/3d-models/none-2039a113435b47d585b2c51e4f3a096d
+- `sf_dinerbooth.glb` : « Diner Booth » par izrafan (CC Attribution) — https://sketchfab.com/3d-models/none-00110b996d944a658db8f24c6ccf36ec
+- `sf_dumpster.glb` : « Dumpster » par jmarcos28 (CC Attribution) — https://sketchfab.com/3d-models/none-f80a2a0af6924562be10be7354b7a72f
+- `sf_engine.glb` : « Old Engine » par TraianDumbrava (CC Attribution) — https://sketchfab.com/3d-models/none-c9130ed48cee420186e06b83c4c880af
+- `sf_fan.glb` : « Fan - downloadable » par JamieCooper (CC Attribution) — https://sketchfab.com/3d-models/none-6005b211155d4abd8bf03601bc92a8a6
+- `sf_filing.glb` : « Filing Cabinet - 16MB » par ahmagh2e (CC Attribution) — https://sketchfab.com/3d-models/none-ac5d883bec4549508aa579f792d59954
+- `sf_fridge.glb` : « Fridge » par Samad.Ahmed (CC Attribution) — https://sketchfab.com/3d-models/none-bf7c90d621b04a0380258e8f0225f01b
+- `sf_gascan.glb` : « Gas Can » par hirairmak (CC Attribution) — https://sketchfab.com/3d-models/none-c2f9e030008a4b41a644bf2ce48c5959
+- `sf_gurney.glb` : « Gurney medevac patient stretcher rescue litter » par dudecon (CC Attribution) — https://sketchfab.com/3d-models/none-40c85d5457a144d3b5dc1b328a2425a3
+- `sf_hbed.glb` : « Hospital Bed » par ansh_artis (CC Attribution) — https://sketchfab.com/3d-models/none-0e974ea6eb9a4c069c56f152ae5162a4
+- `sf_hydrantb.glb` : « Fire Hose Cabinet » par RED2000 (CC Attribution) — https://sketchfab.com/3d-models/none-befe18817b094900ad2290654f655cb8
+- `sf_iv.glb` : « IV Stand and Bag » par Somar52 (CC Attribution) — https://sketchfab.com/3d-models/none-a93a8e70ecd2459c99e7812c6e09b88c
+- `sf_jack.glb` : « Pallet Jack » par Vadya_Rus (CC Attribution) — https://sketchfab.com/3d-models/none-4f4fdcd732924ef89230eb0ccb8d688b
+- `sf_jukebox.glb` : « Jukebox » par I_Live (CC Attribution) — https://sketchfab.com/3d-models/none-127cd1a00ca143af9db9cf4e58ddd956
+- `sf_locker.glb` : « Game Locker » par amanpatel9725 (CC Attribution) — https://sketchfab.com/3d-models/none-3c2bea736afa481aa2e74a568655b831
+- `sf_mailbox.glb` : « Mailbox LP » par yevheniia (CC Attribution) — https://sketchfab.com/3d-models/none-52cd14f6b8f54bb6bb26d728c02fd9e2
+- `sf_mattress.glb` : « Old Mattress » par Quentin.Fontanel (CC Attribution) — https://sketchfab.com/3d-models/none-f8bca903fda348568e18adc33884103d
+- `sf_medcab.glb` : « Medicine Cabinet » par cjt20021126 (CC Attribution) — https://sketchfab.com/3d-models/none-f9462d29b78f497f8bbd431e02d02496
+- `sf_meter.glb` : « Parking Meter » par Wieseli (CC Attribution) — https://sketchfab.com/3d-models/none-03cd5e18c947454b92b0f92b9e688ef5
+- `sf_monitor.glb` : « CRT Monitor » par charlel2003 (CC Attribution) — https://sketchfab.com/3d-models/none-d65167cdb74a458e9931ba3f88f4b5e7
+- `sf_newsbox.glb` : « Newspaper Box With Mat » par neverfollow81 (CC Attribution) — https://sketchfab.com/3d-models/none-e4dd34bb4e384dee82d80889fa3742b9
+- `sf_pallet.glb` : « Wooden Pallet Low-poly » par MaX3Dd (CC Attribution) — https://sketchfab.com/3d-models/none-2f1abd705d4f4118b4c8d0b275441505
+- `sf_radiator.glb` : « Old Radiator » par thethieme (CC Attribution) — https://sketchfab.com/3d-models/none-8a1a2e0263aa401591c1e87d824a79ef
+- `sf_sandbags.glb` : « Sandbags » par Evanz (CC Attribution) — https://sketchfab.com/3d-models/none-8cda4370170746d393aa311a7c080c50
+- `sf_sink.glb` : « Sink » par lagesnpiet (CC Attribution) — https://sketchfab.com/3d-models/none-a278d63585494921906ab3500c421ff7
+- `sf_spool.glb` : « Cable Spool » par wolfgar74 (CC Attribution) — https://sketchfab.com/3d-models/none-22ddb8e02f944fb7b5662f14fdc50e5e
+- `sf_stop.glb` : « Rusty Stop Sign » par Yanez-Designs (CC Attribution) — https://sketchfab.com/3d-models/none-2225bb40891b4ed083a75bd17e447dd0
+- `sf_tlight.glb` : « Pedestrian Traffic Light » par ASA21 (CC Attribution) — https://sketchfab.com/3d-models/none-2f720ea69cb2407ba8598c02305ce524
+- `sf_toilet.glb` : « Toilet » par hippostance (CC Attribution) — https://sketchfab.com/3d-models/none-132a8ee2af3a40d39d270fbed3d3666c
+- `sf_transformer.glb` : « Electrical Transformer » par abass20 (CC Attribution) — https://sketchfab.com/3d-models/none-615fe4b367314a72b7dffb8ec791f575
+- `sf_vending.glb` : « Vending Machine » par RackRibs (CC Attribution) — https://sketchfab.com/3d-models/none-d62a741a00e04d84bc45b6ccb039cf8a
+- `sf_washer.glb` : « Washing Machine » par goldie (CC Attribution) — https://sketchfab.com/3d-models/none-a27aa928a6664473a0ebfbe2c7f72b23
+- `sf_workbench.glb` : « Workbench » par need4speed (CC Attribution) — https://sketchfab.com/3d-models/none-03fbf71d72fd4ddc9e9ad555290564ea
+
+Paramètres de test ajoutés : `eclair=1` fige un éclair (0 à 1) pour vérifier le ciel et l'éclairage ; `tir=N` tire N coups ; `sang=N` projette N gerbes de sang devant le joueur ; `decor=1` affiche dans la console le nombre d'objets de décor posés.

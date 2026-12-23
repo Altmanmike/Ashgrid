@@ -98,6 +98,38 @@
 	#note .paper { background: url(assets/interface/papier.png) center / cover, #d8cfb8 !important; padding: 56px 64px 60px !important; min-height: min(70vh, 760px); max-height: 88vh; overflow-y: auto; }
 	.slot .icn.drawn { width: 72px; height: 72px; margin: -6px auto 0; }
 	#chestBox .slot .icn.drawn { width: 44px; height: 44px; margin: -3px auto 0; }
+	/* kit d'interface (assets/interface/hud) */
+	#cross .mire { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); width: 60px; opacity: .9; filter: drop-shadow(0 0 2px #000); }
+	#hint { display: flex; align-items: center; gap: 10px; border-left: none; background: linear-gradient(90deg, rgba(0,0,0,0), rgba(0,0,0,.55) 18%, rgba(0,0,0,.55) 82%, rgba(0,0,0,0)); padding: 6px 30px; white-space: nowrap; }
+	#hint .key { width: 34px; height: 34px; background: url(assets/interface/hud/touche.png) center / contain no-repeat; display: inline-flex; align-items: center; justify-content: center; padding-bottom: 5px; font-weight: 700; font-size: 14px; color: #bff9ff; text-shadow: 0 0 6px var(--acc); flex: none; }
+	#hint img { height: 30px; flex: none; }
+	#ammo { width: 230px; height: 105px; right: 22px; bottom: 18px; background: url(assets/interface/hud/munitions.png) center / 100% 100% no-repeat; display: flex; align-items: center; justify-content: center; padding-left: 62px; font-size: 38px; color: #ffe2b0; text-shadow: 0 0 10px rgba(255,176,42,.45), 0 2px 6px #000; }
+	#ammo small { margin-left: 8px; color: #b8935a; }
+	#lampw { right: 40px; bottom: 132px; display: flex; align-items: center; gap: 8px; animation: blink 1.1s steps(2) infinite; }
+	#lampw img { height: 34px; }
+	@keyframes blink { 50% { filter: brightness(.45); } }
+	#obj { display: flex; gap: 12px; align-items: flex-start; max-width: 520px; }
+	#obj img { height: 38px; flex: none; filter: drop-shadow(0 0 4px rgba(255,176,42,.5)); }
+	#boss { width: min(640px, 70vw); top: 58px; }
+	#boss .frame { position: relative; width: 100%; aspect-ratio: 1527 / 170; background: url(assets/interface/hud/barre_boss.png) center / 100% 100% no-repeat; }
+	#boss .bb { position: absolute; left: 7%; right: 7%; top: 33%; bottom: 33%; height: auto; border: none; background: rgba(8,8,10,.85); z-index: -1; }
+	#boss .bb i { box-shadow: 0 0 10px rgba(200,50,26,.6); }
+	#boss.shielded .bb { border: none; box-shadow: 0 0 14px rgba(56,224,255,0.8); }
+	#boss.shielded .frame { filter: drop-shadow(0 0 6px rgba(56,224,255,.7)); }
+	#blood { position: fixed; inset: 0; background: url(assets/interface/hud/sang.png) center / 100% 100% no-repeat; opacity: 0; pointer-events: none; }
+	.slot { border: none; background: url(assets/interface/hud/case.png) center / 100% 100% no-repeat, rgba(15,13,11,.55); background-clip: padding-box; }
+	.slot.sel { background-image: url(assets/interface/hud/case_sel.png); box-shadow: none; }
+	.slot.comb { background-image: url(assets/interface/hud/case_comb.png); box-shadow: none; }
+	.slot.empty { opacity: .55; }
+	.btn { border: 9px solid transparent; border-image: url(assets/interface/hud/bouton.png) 40 fill / 9px stretch; background: rgba(0,0,0,.35) padding-box; padding: 4px 20px; }
+	.btn:hover, .btn:focus, #hero .pick .btn.sel { box-shadow: none; filter: drop-shadow(0 0 6px rgba(63,244,255,.55)) brightness(1.25); }
+	#statusBox h2, #chestName { display: flex; align-items: center; gap: 12px; }
+	#statusBox h2 img { height: 30px; }
+	#chestName img { height: 40px; flex: none; }
+	#chestName small { margin-top: 2px; }
+	#map img.plan { width: min(1100px, 88vw); max-height: 80vh; object-fit: contain; box-shadow: 0 10px 60px #000; transform: rotate(.5deg); filter: sepia(.15) brightness(.92); }
+	#map .small { margin-top: 18px; }
+	body:has(.screen.on) .layer, body:has(.screen.on) #blood { visibility: hidden; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
@@ -106,13 +138,14 @@
 <body>
 <div id="loading">CHARGEMENT…</div>
 
+<div id="blood"></div>
 <div class="layer">
-	<div id="obj"><b>OBJECTIF</b><span></span></div>
-	<div id="cross"><i class="dot"></i><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i></div>
+	<div id="obj"><img src="assets/interface/hud/objectif.png" alt=""><div><b>OBJECTIF</b><span></span></div></div>
+	<div id="cross"><img class="mire" src="assets/interface/hud/mire.png" alt=""><i class="dot"></i></div>
 	<div id="hint"></div>
-	<div id="boss"><div class="bn">THE LINEMAN</div><div class="bb"><i id="bossFill"></i></div><div class="bs" id="bossShield"></div></div>
+	<div id="boss"><div class="bn">THE LINEMAN</div><div class="frame"><div class="bb"><i id="bossFill"></i></div></div><div class="bs" id="bossShield"></div></div>
 	<div id="msg"></div>
-	<div id="lampw">LAMPE FAIBLE</div>
+	<div id="lampw"><img src="assets/interface/hud/lampe.png" alt="">LAMPE FAIBLE</div>
 	<div id="ammo">7 <small>/ 5</small></div>
 </div>
 <div id="fade"></div>
@@ -139,6 +172,7 @@
 		<b>F</b> allumer / éteindre la lampe d'épaule<br>
 		<b>E</b> ouvrir, ramasser, lire, sauvegarder<br>
 		<b>Tab / I</b> inventaire (8 cases)<br>
+		<b>M</b> plan de la ville<br>
 	<b>C</b> (dans l'inventaire) combiner deux objets<br>
 		<b>Échap</b> pause
 	</div>
@@ -174,7 +208,7 @@
 			<div class="grid" id="chestGrid"></div>
 		</div>
 		<div id="statusBox">
-			<h2>ÉTAT</h2>
+			<h2><img src="assets/interface/hud/ecg.png" alt="">ÉTAT</h2>
 			<div class="status">
 				<div class="cond" id="cond">BIEN</div>
 				<canvas id="ecg" width="300" height="70"></canvas>
@@ -200,6 +234,11 @@
 <div id="note" class="screen">
 	<div class="paper"><h3 id="noteT"></h3><div id="noteX"></div></div>
 	<div class="small">E ou clic pour fermer</div>
+</div>
+
+<div id="map" class="screen">
+	<img class="plan" src="assets/decor/plan_ville.png" alt="Plan de Saltmarrow">
+	<div class="small">M, E ou clic pour fermer</div>
 </div>
 
 <div id="dead" class="screen">

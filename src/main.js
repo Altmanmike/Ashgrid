@@ -79,6 +79,7 @@ class Game {
 		this.world = new World(this.scene, this.audio);
 		loadMonsters();   // les ennemis prennent leur modèle dès qu'il est arrivé
 		if (URLP.has('eclair')) this.world.forceFlash = +URLP.get('eclair');   // test : éclair figé
+		if (URLP.has('jour')) this.scene.add(new THREE.AmbientLight(0xffffff, +URLP.get('jour') || 2));   // test : tout éclairé, pour juger le décor
 	}
 
 	_renderer() {
@@ -158,6 +159,10 @@ class Game {
 			if (URLP.get('lampe') === '0') this.player.lampOn = false;
 			this.input.aim = URLP.has('aim') ? 1 : 0;
 			// « tir=N » : N coups de feu pour tester les effets
+			if (URLP.has('decor')) setTimeout(() => (console.log('LUMIERES', (() => { let n = 0, sh = 0; this.scene.traverse((o) => { if (o.isLight && !o.isAmbientLight && !o.isHemisphereLight) { n++; if (o.castShadow) sh++; } }); return n + ' dont ' + sh + ' à ombres'; })(), 'lampes de rue', JSON.stringify((this.world.decorLamps || []).filter((l) => l.outdoor).map((l) => [+l.x.toFixed(1), +l.z.toFixed(1), +l.y.toFixed(1), Math.round(l.base)])), 'réserve', (this.world.lampPool || []).filter((q) => q.lamp).length), console.log('FACADES', this.world.facadeModules, this.world.facadePieces, 'appels façades', this.world.facadeDraws, 'tris', this.world.facadeTris, this.world.facadeCost, 'fond', this.world.skylineBlocks, 'grandes façades', this.world.facadeUsines, JSON.stringify(this.world.facadeUsinesAt))), 7000);
+			if (URLP.has('decor')) setTimeout(() => { const W = this.world, n = {}; for (let r = 0; r < W.H; r++) for (let c = 0; c < W.W; c++) if (!W.blocked(c, r)) { const k = W.surfaceAt(c + 0.5, r + 0.5); n[k] = (n[k] || 0) + 1; } console.log('SONS', Object.entries(this.audio.buffers || {}).filter(([k]) => /step|crackle|hum/.test(k)).map(([k, v]) => k + ':' + v.length).join(' '), 'SURFACES', JSON.stringify(n), 'flaques', (W.puddles || []).length); }, 6500);
+			if (URLP.has('decor')) setTimeout(() => console.log('RELAIS', JSON.stringify((this.world.relays || []).map((q) => [q.x, q.z, +q.fx.toFixed(2), +q.fz.toFixed(2)]))), 6000);
+			if (URLP.has('decor')) setTimeout(() => console.log('AFFICHES', JSON.stringify(this.world.posterPlan.map((d) => [d.f, d.c, d.r, d.wall.join(',')]))), 6000);
 			if (URLP.has('decor')) setTimeout(() => console.log('DECOR', this.world.decorPlan.length, this.world.decorCount, JSON.stringify(this.world.decorPlan.reduce((a, d) => { a[d.id] = (a[d.id] || 0) + 1; return a; }, {})), JSON.stringify(this.world.decorPlan.filter((d) => ['car', 'car2', 'busstop', 'dumpster', 'hbed', 'dinerbooth', 'vending', 'booth'].includes(d.id)).map((d) => [d.id, d.c, d.r]))), 6000);
 			for (let k = 0; k < +(URLP.get('tir') || 0); k++) setTimeout(() => { this.mag = Math.max(this.mag, 1); this.player.anim = null; this.fireCd = 0; this.trigger(); }, 1500 + k * 320);
 			// « sang=N » : N gerbes de sang à 2 m devant le joueur, projetées vers l'avant
@@ -190,10 +195,21 @@ class Game {
 			this.start(false);
 			if (URLP.has('fin') && this.boss) { this.boss.dormant = false; this.boss._die(); this.pullBreaker(); }
 			if (ecran === 'inv' || ecran === 'malle' || ecran === 'coffre') this.openInv(ecran === 'inv' ? false : ecran);
+			else if (ecran === 'map') this.openMap();
 			else if (ecran === 'note') { const n = this.world.items.find((q) => q.note); if (n) this.openNote(n); else this.show('note'); }
 			else if (ecran) this.show(ecran);
 			// combinaisons de test : « 0-1,0-2 » combine les cases 0 et 1, puis 0 et 2
 			for (const pr of (URLP.get('combiner') || '').split(',').filter(Boolean)) { const [i, j] = pr.split('-').map(Number); this.combine(i, j); }
+			// test : tout le HUD affiché d'un coup (mire, munitions, lampe faible, invite, objectif, sang, barre du boss)
+			if (URLP.has('hud')) setTimeout(() => {
+				this.player.hp = +URLP.get('hud') || 30; this.hurtFx = 0; this.objective('Rejoindre le portail de la sous-station Corvane, au bout de la ruelle.');
+				const kind = URLP.get('invite') || 'save';
+				window.__ondraw = (g) => {
+					g.ammoT = 9; $('cross').style.opacity = 1; $('lampw').style.opacity = 0.8; $('boss').style.opacity = 1;
+					if (!g._hudBuilt) { g._hudBuilt = true; g._hintTxt = ''; const ico = { save: 'terminal', chest: 'malle', trunk: 'coffre' }[kind]; $('hint').innerHTML = `<span class="key">E</span>${ico ? `<img src="assets/interface/hud/${ico}.png" alt="">` : ''}<span>${g.hintFor({ kind })?.slice(3) || 'Ouvrir'}</span>`; }
+					$('hint').style.opacity = 1;
+				};
+			}, 800);
 			if (URLP.has('combiner')) document.body.dataset.inv = this.inv.map((q) => (q ? q.type : '-')).join(' ');
 		} else if (boot === 'load' && this.applySave()) { this.start(true); this.say('Partie chargée. Cliquez pour reprendre la main.', 5); }
 		else if (boot === 'new') { this.start(false); this.say('Cliquez pour prendre la main.', 4); }
@@ -204,7 +220,8 @@ class Game {
 
 	show(id) {
 		for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id);
-		if (id !== null && id !== 'none') this.state = { title: 'title', keys: this.state, pause: 'pause', inv: 'inv', note: 'note', dead: 'dead', end: 'end', hero: 'hero' }[id] ?? this.state;
+		if (id !== null && id !== 'none') this.state = { title: 'title', keys: this.state, pause: 'pause', inv: 'inv', note: 'note', map: 'map', dead: 'dead', end: 'end', hero: 'hero' }[id] ?? this.state;
+		if (id === 'title' || id === 'hero' || id === 'end') $('blood').style.opacity = 0;
 	}
 
 	setHero(id) {
@@ -302,6 +319,7 @@ class Game {
 		$('bDrop').onclick = () => this.dropSel();
 		$('bClose').onclick = () => this.closeInv();
 		$('note').onclick = () => this.closeNote();
+		$('map').onclick = () => this.closeNote();
 	}
 
 	reboot(mode) {
@@ -335,6 +353,9 @@ class Game {
 				if (e.code === 'KeyR') this.reload();
 				if (e.code === 'KeyF') this.toggleLamp();
 				if (e.code === 'Tab' || e.code === 'KeyI') this.openInv();
+				if (e.code === 'KeyM') this.openMap();
+			} else if (this.state === 'map') {
+				if (e.code === 'KeyM' || e.code === 'Escape' || e.code === 'KeyE' || e.code === 'Space') this.closeNote();
 			} else if (this.state === 'inv') {
 				if (e.code === 'Tab' || e.code === 'KeyI' || e.code === 'Escape') this.closeInv();
 				if (e.code === 'ArrowRight') this.select(this.sel + 1);
@@ -520,7 +541,7 @@ class Game {
 			cg.innerHTML = '';
 			const st = STORES[this.storeId];
 			cg.style.gridTemplateColumns = `repeat(${st.cap > 8 ? 6 : 4}, 66px)`;
-			$('chestName').innerHTML = `${st.name}<small>${this.chest.length} / ${st.cap} places</small>`;
+			$('chestName').innerHTML = `<img src="assets/interface/hud/${this.storeId}.png" alt=""><div>${st.name}<small>${this.chest.length} / ${st.cap} places</small></div>`;
 			$('inv').querySelector('.wrap').style.gridTemplateColumns = st.cap > 8 ? '436px 470px' : '';
 			for (let i = 0; i < st.cap; i++) {
 				cg.appendChild(this._slot(this.chest[i], this.side === 'chest' && i === this.csel, () => (this.chest[i] ? this.selectChest(i) : null)));
@@ -695,6 +716,14 @@ class Game {
 		this.state = 'note';
 		this.read.add(it.id);
 		it.glint.visible = false;
+	}
+
+	// Plan de Saltmarrow (touche M) : le dépliant touristique, sans position du joueur.
+	openMap() {
+		this.unlock();
+		this.audio.play2d('paper', { vol: 0.6 });
+		this.show('map');
+		this.state = 'map';
 	}
 
 	closeNote() {
@@ -1116,8 +1145,17 @@ class Game {
 		// interface
 		const near = this._near();
 		const hint = this.hintFor(near);
-		$('hint').textContent = hint;
+		if (hint !== this._hintTxt) {
+			this._hintTxt = hint;
+			const ico = { save: 'terminal', chest: 'malle', trunk: 'coffre' }[near && near.kind];
+			$('hint').innerHTML = hint.startsWith('E  ')
+				? `<span class="key">E</span>${ico ? `<img src="assets/interface/hud/${ico}.png" alt="">` : ''}<span>${hint.slice(3)}</span>`
+				: hint;
+		}
 		$('hint').style.opacity = hint && !P.aiming ? 1 : 0;
+		// sang à l'écran : éclaboussure au coup reçu, et qui reste quand la santé est basse
+		const hp = Math.max(0, P.hp) / 100;
+		$('blood').style.opacity = Math.min(1, Math.max(this.hurtFx * 0.95, hp < 0.5 ? 0.25 + (0.5 - hp) / 0.5 * 0.65 : 0));
 		this.msgT -= dt;
 		if (this.msgT <= 0) $('msg').style.opacity = 0;
 		this.objT -= dt;
@@ -1129,9 +1167,8 @@ class Game {
 		const cr = $('cross');
 		cr.style.opacity = P.aim > 0.6 ? 1 : 0;
 		const px = Math.tan(this.spread()) / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * innerHeight / 2;
-		const [t, b, l, rr] = cr.querySelectorAll('.t,.b,.l,.r');
-		const set = (el, x, y, w, h) => Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-		set(t, -1, -px - 10, 2, 8); set(b, -1, px + 2, 2, 8); set(l, -px - 10, -1, 8, 2); set(rr, px + 2, -1, 8, 2);
+		// la mire dessinée a un vide central de 47 % de sa demi-largeur : on l'ajuste à la dispersion
+		cr.firstElementChild.style.width = Math.max(44, (px + 3) / 0.47 * 2) + 'px';
 		if (window.__ondraw) window.__ondraw(this);
 	}
 

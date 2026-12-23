@@ -188,6 +188,60 @@ export class Audio {
 			}));
 		}
 
+		// Pas selon la surface : bitume mouillé (rue), flaque, plaque d'égout en fonte.
+		// (« step_out » reste le gravier de la cour du poste, « step_in » le carrelage.)
+		for (let v = 0; v < 5; v++) {
+			add('step_wet', this._buf(0.2, (d, n) => {
+				let lp = 0;
+				for (let i = 0; i < n; i++) {
+					const t = i / sr, w = rnd();
+					lp += 0.05 * (w - lp);
+					// talon sourd, puis une gerbe fine qui monte et retombe
+					d[i] = lp * 5 * Math.exp(-t / 0.016) + w * 0.3 * Math.exp(-t / 0.05) * (1 - Math.exp(-t / 0.006));
+				}
+				this._hp(d, 0.015);
+				for (let k = 0; k < 3; k++) {
+					const at = Math.floor(rnd(0.03, 0.14) * sr), f = rnd(1600, 3200);
+					for (let j = 0; j < 0.02 * sr && at + j < n; j++) { const t = j / sr; d[at + j] += Math.sin(2 * Math.PI * f * (1 + t * 25) * t) * Math.exp(-t / 0.004) * 0.2; }
+				}
+			}));
+			add('step_splash', this._buf(0.4, (d, n) => {
+				let lp = 0;
+				for (let i = 0; i < n; i++) {
+					const t = i / sr, w = rnd();
+					lp += 0.12 * (w - lp);
+					d[i] = lp * 2.2 * Math.exp(-t / 0.03) + w * 0.6 * Math.exp(-t / 0.09) * (1 - Math.exp(-t / 0.01));
+				}
+				this._hp(d, 0.03);
+				// gargouillis : petites bulles qui glissent vers l'aigu
+				for (let k = 0; k < 7; k++) {
+					const at = Math.floor(rnd(0.02, 0.3) * sr), f = rnd(700, 1900);
+					for (let j = 0; j < 0.03 * sr && at + j < n; j++) { const t = j / sr; d[at + j] += Math.sin(2 * Math.PI * f * (1 + t * 40) * t) * Math.exp(-t / 0.006) * 0.3; }
+				}
+			}));
+			add('step_metal', this._buf(0.3, (d, n) => {
+				for (let i = 0; i < n; i++) {
+					const t = i / sr;
+					let s2 = rnd() * Math.exp(-t / 0.004) * 0.7;
+					for (const f of [210 + v * 11, 560 + v * 19, 1240 + v * 31]) s2 += Math.sin(2 * Math.PI * f * t) * Math.exp(-t / 0.045) * 0.3;
+					d[i] = s2;
+				}
+			}));
+		}
+		// Relais sous tension : grésillement irrégulier, claquements secs (boucle de 3 s raccordée)
+		this.buffers.crackle = [this._buf(3, (d, n) => {
+			let burst = 0;
+			for (let i = 0; i < n; i++) {
+				if (Math.random() < 0.00012) burst = rnd(0.02, 0.12) * sr;
+				const on = burst > 0;
+				if (on) burst--;
+				d[i] = (on ? rnd() * (Math.random() < 0.3 ? 1 : 0.35) : 0) + (Math.random() < 0.0004 ? rnd() * 0.9 : 0) + rnd() * 0.015;
+			}
+			this._hp(d, 0.2);
+			const f = Math.floor(0.2 * sr);
+			for (let i = 0; i < f; i++) { const a = i / f; d[i] = d[i] * a + d[n - f + i] * (1 - a); }
+		})];
+
 		// Porte qui grince : fondamentale qui hésite, filtrée par une caisse de bois.
 		for (let v = 0; v < 2; v++) add('door', this._buf(1.3, (d, n) => {
 			let ph = 0;

@@ -207,6 +207,18 @@ const KITS = {
 		['bookshelf', 1], ['cabinet', 1], ['rocking', 0.8], ['radio', 0.8], ['estove', 0.8], ['basket', 1], ['lamp', 0.6], ['frame', 0.6],
 		['box', 2], ['trashbag', 1], ['chair', 1]],
 };
+// Affiches et panneaux en image (assets/decor/tex) : par zone, taux par case de mur, écart minimal en cases.
+const AFFICHE = { f: 'affiche_corvane', w: 0.9, h: 1.35, y: 1.75 };
+const AVIS = { f: 'avis_disparition', w: 0.42, h: 0.64, y: 1.5, tilt: 0.14 };
+const LOGO = { f: 'corvane_logo', w: 0.9, h: 0.9, y: 2.6, tilt: 0, rough: 0.4, glow: 0.22 };
+const AFFICHES = {
+	street: { rate: 0.08, gap: 6, list: [AFFICHE, AFFICHE, AFFICHE, AVIS, AVIS, LOGO] },
+	diner: { rate: 0.12, gap: 9, first: { f: 'menu_diner', w: 0.75, h: 1.02, y: 1.45, tilt: 0.02, rough: 0.95 }, list: [AVIS, AFFICHE] },
+	clinic: { rate: 0.02, gap: 12, list: [AVIS], wall: '#' },
+	garage: { rate: 0.03, gap: 10, list: [AFFICHE, AVIS] },
+	sub: { rate: 0.05, gap: 10, list: [LOGO] },
+};
+
 const MOUNTS = {
 	street: [['aircon', 3], ['power', 3], ['camera', 1], ['camera2', 1], ['seclight', 1.2], ['walllamp', 1.2], ['lantern', 1.4], ['alarm', 0.6], ['payphone', 0.5]],
 	garage: [['power', 2], ['walllamp', 2], ['alarm', 1], ['clock', 0.6]],
@@ -217,6 +229,7 @@ const MOUNTS = {
 };
 for (const z in EXTRA) KITS[z].push(...EXTRA[z]);
 for (const z in EXTRA_MOUNTS) MOUNTS[z].push(...EXTRA_MOUNTS[z]);
+const LAMP_POOL = 6;   // vraies lumières prêtées aux petits lampadaires (s'ajoutent aux 30 de la carte)
 const MOUNT_RATE = { street: 0.08, garage: 0.07, clinic: 0.07, diner: 0.08, sub: 0.08, hut: 0.09 };
 const DENSITY = { street: 0.36, garage: 0.5, clinic: 0.45, diner: 0.4, sub: 0.3, hut: 0.5 };
 // détritus au milieu des sols (rotation libre, ne bloquent rien)
@@ -313,6 +326,21 @@ export const decorMethods = {
 			used.add(key(c, r));
 			this.decorPlan.push({ id, c, r, wall, lit: R() < 0.65 });
 		}
+		// affiches et panneaux en image, collés aux murs (voir AFFICHES)
+		this.posterPlan = [];
+		const posters = [];
+		for (const [c, r] of cells) {
+			if (!free(c, r)) continue;
+			const z = zone(c, r);
+			const A = AFFICHES[z];
+			if (!A || R() > A.rate) continue;
+			const wall = DIRS.find(([dx, dy]) => this.at(c + dx, r + dy) === (A.wall || 'B'));
+			if (!wall || posters.some(([x, y]) => (x - c) ** 2 + (y - r) ** 2 < A.gap * A.gap)) continue;
+			const it = A.first && !this.posterPlan.some((q) => q.f === A.first.f) ? A.first : A.list[Math.floor(R() * A.list.length)];
+			posters.push([c, r]);
+			used.add(key(c, r));
+			this.posterPlan.push({ ...it, c, r, wall, tilt: (R() - 0.5) * (it.tilt ?? 0.06), dx: (R() - 0.5) * 0.4 });
+		}
 		for (const [c, r] of cells) {
 			if (!free(c, r)) continue;
 			const wall = DIRS.find(([dx, dy]) => isWall(c + dx, r + dy));
@@ -400,6 +428,83 @@ export const decorMethods = {
 			if (open) { used.add(key(c, r)); this.decorPlan.push({ id: 'manhole', c, r, wall: [0, -1], flat: true }); }
 		}
 		this._decorLoad();
+		this._postersLoad();
+	},
+
+	_postersLoad() {
+		const TL = new THREE.TextureLoader(), mats = {};
+		this.posterCount = 0;
+		for (const d of this.posterPlan) {
+			let m = mats[d.f];
+			if (!m) {
+				const t = TL.load(`assets/decor/tex/${d.f}.jpg`);
+				t.colorSpace = THREE.SRGBColorSpace;
+				t.anisotropy = 4;
+				m = mats[d.f] = new THREE.MeshStandardMaterial({ map: t, color: d.glow ? 0x606060 : 0xa8a8a8, roughness: d.rough ?? 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
+				// enseigne de la compagnie : elle luit, et s'éteindra avec le Réseau
+				if (d.glow) { m.emissive = new THREE.Color(0xffffff); m.emissiveMap = t; m.emissiveIntensity = d.glow; (this.gridMats = this.gridMats || []).push({ m, base: d.glow }); }
+			}
+			const [dx, dz] = d.wall, side = [dz, dx];
+			const p = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), m);
+			p.rotation.set(0, Math.atan2(-dx, -dz), 0);
+			p.rotateZ(d.tilt);
+			p.position.set(d.c + 0.5 + dx * 0.49 + side[0] * d.dx, d.y, d.r + 0.5 + dz * 0.49 + side[1] * d.dx);
+			p.receiveShadow = true;
+			this.scene.add(p);
+			this.posterCount++;
+		}
+	},
+
+	// Lumières prêtées aux petits lampadaires : une réserve fixe (le nombre de lumières ne change jamais,
+	// donc pas de recompilation des matières), donnée aux lampes de rue les plus proches du joueur.
+	_lampStep(dt, player) {
+		const L = this.decorLamps;
+		if (!L || !L.length || !player) return;
+		if (!this.lampPool) {
+			this.lampPool = [];
+			for (let i = 0; i < LAMP_POOL; i++) {
+				const light = new THREE.PointLight(0xffa04a, 0, 16, 1.5);   // les réglages des grands lampadaires
+				this.scene.add(light);
+				this.lampPool.push({ light, lamp: null });
+			}
+			this.lampT = 0;
+		}
+		const t = this.t;
+		// état de chaque lampe : grésillement, panne générale
+		for (const l of L) {
+			if (l.dying !== undefined && !l.dead) { l.dying -= dt; if (l.dying <= 0) l.dead = true; }
+			let f = 1;
+			if (l.dead) f = 0;
+			else if (l.dying !== undefined && l.dying < 0.6) f = Math.random() < 0.5 ? 0.1 : 1;
+			else if (l.mode === 'buzz') { const q = Math.sin(t * 0.7 + l.ph); f = q > 0.3 ? (Math.random() < 0.3 ? 0.1 : 0.9) : 1; }
+			l.f = f;
+			l.s.material.opacity = Math.max(0.05, f);
+			l.s.visible = f > 0;
+		}
+		// toutes les 0,3 s : les lampes de rue les plus proches reçoivent une lumière
+		this.lampT -= dt;
+		if (this.lampT <= 0) {
+			this.lampT = 0.3;
+			const near = L.filter((l) => l.outdoor && !l.dead && (l.x - player.x) ** 2 + (l.z - player.z) ** 2 < 42 * 42)
+				.sort((a, b) => ((a.x - player.x) ** 2 + (a.z - player.z) ** 2) - ((b.x - player.x) ** 2 + (b.z - player.z) ** 2))
+				.slice(0, LAMP_POOL);
+			for (const slot of this.lampPool) if (slot.lamp && !near.includes(slot.lamp)) slot.lamp.want = false;
+			for (const l of near) l.want = true;
+			for (const l of near) {
+				if (this.lampPool.some((q) => q.lamp === l)) continue;
+				const free = this.lampPool.find((q) => !q.lamp || (!q.lamp.want && q.lamp.w <= 0.02));
+				if (free) { if (free.lamp) free.lamp.w = 0; free.lamp = l; free.light.position.set(l.x, l.y, l.z); }
+			}
+		}
+		// fondu : la lumière monte ou descend en 0,4 s, la tache au sol factice fait l'inverse
+		for (const slot of this.lampPool) {
+			const l = slot.lamp;
+			if (!l) { slot.light.intensity = 0; continue; }
+			l.w = Math.min(1, Math.max(0, l.w + (l.want ? dt : -dt) / 0.4));
+			slot.light.intensity = l.base * l.f * l.w;
+			if (!l.want && l.w <= 0) slot.lamp = null;
+		}
+		for (const l of L) l.pool.material.opacity = (l.dead ? 0 : l.f) * (1 - (l.w || 0));
 	},
 
 	_decorLoad() {
@@ -492,7 +597,8 @@ export const decorMethods = {
 					if (d.fallen) { m.rotation.z = Math.PI / 2; m.position.y = 0.3; }
 					this.scene.add(m);
 					this.decorCount++;
-					// lampe : ampoule qui luit (une sur trois éteinte) et halo au sol, sans vraie lumière
+					// lampe : ampoule qui luit et halo au sol ; dehors, une vraie lumière lui est prêtée quand le joueur
+					// est proche (voir _lampStep)
 					if (P.glow && d.lit) {
 						const [gx, gy, gz] = P.glow;
 						const loc = new THREE.Vector3(b2.min.x + sz.x * gx - ctr.x, sz.y * gy, b2.min.z + sz.z * gz - ctr.z);
@@ -502,11 +608,18 @@ export const decorMethods = {
 						m.add(s);
 						m.updateMatrixWorld(true);
 						const wp = s.getWorldPosition(new THREE.Vector3());
-						const pool = new THREE.Mesh(poolGeo, poolMat);
+						const pool = new THREE.Mesh(poolGeo, poolMat.clone());
 						pool.position.set(wp.x, 0.015, wp.z);
 						pool.scale.setScalar(Math.min(6, 1.8 + wp.y * 1.2));
 						this.scene.add(pool);
-						if (this.anim) this.anim.push((t) => { s.material.opacity = Math.sin(t * 0.8 + d.c) + Math.sin(t * 2.1 + d.r) > 1.6 ? (Math.random() < 0.5 ? 0.15 : 1) : 1; });
+						const outdoor = this.floorOf(Math.floor(d.c), Math.floor(d.r)) !== 'in';
+						// comme les grands lampadaires : un sur trois grésille
+						(this.decorLamps = this.decorLamps || []).push({
+							s, pool, outdoor, x: wp.x - dx * 0.35, y: wp.y - 0.15, z: wp.z - dz * 0.35,
+							mode: (d.c + d.r) % 3 < 1 ? 'buzz' : 'lamp', ph: R() * 10, w: 0, f: 1,
+							// même éclairement au sol qu'un grand lampadaire (38 à 4,8 m), pour une lampe plus basse
+							base: 38 * Math.min(1, Math.max(0.35, (wp.y / 4.8) ** 1.5)),
+						});
 					}
 				}
 			}, undefined, () => {});

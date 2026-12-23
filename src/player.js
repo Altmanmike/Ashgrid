@@ -246,12 +246,19 @@ export class Player {
 		this.body += angDiff(this.body, want) * Math.min(1, dt * (this.aiming ? 14 : 8));
 		// --- bruit et pas ---
 		this.noise = this.speed < 0.1 ? 0 : running ? TUNING.noiseRun : this.aiming ? 1.5 : TUNING.noiseWalk;
+		// marcher dans une flaque s'entend plus loin
+		if (this.noise && world.surfaceAt && world.surfaceAt(this.x, this.z) === 'splash') this.noise *= 1.5;
 		const stride = running ? 1.55 : 1.15;
 		const before = this.phase;
 		this.phase += this.speed * dt / stride * Math.PI * 2;
 		if (this.speed > 0.2 && Math.floor(before / Math.PI) !== Math.floor(this.phase / Math.PI)) {
 			const indoor = world.isIndoor(this.x, this.z);
-			audio.play(indoor ? 'step_in' : 'step_out', { x: this.x, y: 0.1, z: this.z }, { vol: running ? 0.75 : 0.35, ref: 2, rev: indoor ? 0.6 : 0.3, occlude: false });
+			const surf = world.surfaceAt ? world.surfaceAt(this.x, this.z) : (indoor ? 'in' : 'out');
+			const name = { in: 'step_in', gravel: 'step_out', wet: 'step_wet', splash: 'step_wet', metal: 'step_metal' }[surf] || 'step_out';
+			const at = { x: this.x, y: 0.1, z: this.z }, vol = running ? 0.75 : 0.35;
+			audio.play(name, at, { vol: surf === 'metal' ? vol * 0.8 : vol, ref: 2, rev: indoor ? 0.6 : 0.3, occlude: false });
+			// dans une flaque : l'éclaboussure s'ajoute au pas (et s'entend plus loin, voir noise)
+			if (surf === 'splash') audio.play('step_splash', at, { vol: vol * 1.1, ref: 2.5, rev: 0.3, occlude: false });
 		}
 		// --- lampe ---
 		if (this.lampOn) this.battery = Math.max(0, this.battery - dt);

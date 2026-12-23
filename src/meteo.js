@@ -58,6 +58,7 @@ export const meteoMethods = {
 			m.scale.set(s, 1, s * (0.5 + Math.random() * 0.6));
 			m.rotation.y = Math.random() * Math.PI;
 			m.position.set(c + Math.random(), 0.006, r + Math.random());
+			(this.puddles = this.puddles || []).push([m.position.x, m.position.z, 0.4 * Math.min(m.scale.x, m.scale.z)]);   // pour le bruit des pas
 			m.receiveShadow = true;
 			m.renderOrder = 1;
 			this.scene.add(m);

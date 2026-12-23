@@ -1,2 +1,5 @@
 .tokensave/
 __pycache__/
+# modèles CGTrader : licence non vérifiée, gardés en local (voir README, Crédits)
+assets/decor3d/usine_facade.glb
+assets/decor3d/tour_relais.glb

@@ -251,7 +251,7 @@ A 1990s-style corporate propaganda poster, weathered and torn, glued on a brick 
 ### 4.3 Avis de disparition : `avis_disparition.png` (1024 × 1400)
 
 ```
-A photocopied missing person flyer taped to a lamp post, rain-soaked and curling: title "DISPARUE", a grainy black and white photo of a little girl, the name "MIRA LASK, 7 ans", a phone number scratched out. Realistic, worn, no other text.
+A photocopied missing person flyer taped to a lamp post, rain-soaked and curling: title "MISSING", a grainy black and white photo of a little girl, the name "MIRA LASK, 7 ans", a phone number scratched out. Realistic, worn, no other text.
 ```
 
 ### 4.4 Plaque de danger : `danger_ht.png` (1024 × 512)

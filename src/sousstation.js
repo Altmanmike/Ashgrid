@@ -24,6 +24,15 @@ function plate(lines, bg = '#d8b020', fg = '#111', w = 512, h = 256) {
 	return t;
 }
 
+// Plaques peintes fournies en image (assets/decor/tex), à la place des plaques dessinées.
+const TL = new THREE.TextureLoader();
+function imgPlate(name, rough = 0.6) {
+	const t = TL.load(`assets/decor/tex/${name}.jpg`);
+	t.colorSpace = THREE.SRGBColorSpace;
+	t.anisotropy = 4;
+	return new THREE.MeshStandardMaterial({ map: t, color: 0x8c8c8c, roughness: rough, metalness: 0.15 });
+}
+
 export const arenaMethods = {
 	_amats() {
 		if (this._am) return this._am;
@@ -38,7 +47,7 @@ export const arenaMethods = {
 			cable: new THREE.MeshStandardMaterial({ color: 0x0c0d0e, roughness: 0.6 }),
 			copper: new THREE.MeshStandardMaterial({ color: 0xb06a3a, roughness: 0.3, metalness: 1 }),
 			red: new THREE.MeshStandardMaterial({ color: 0x8a1410, roughness: 0.5 }),
-			danger: new THREE.MeshStandardMaterial({ map: plate(['⚡ DANGER', 'HAUTE TENSION — 63 kV']), roughness: 0.7 }),
+			danger: imgPlate('danger_ht'),
 		};
 		this.gridMats = this.gridMats || [];
 		return this._am;
@@ -96,7 +105,7 @@ export const arenaMethods = {
 		}
 		// plaque de danger sur les deux faces
 		for (const s of [-1, 1]) {
-			const p = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.38), A.danger);
+			const p = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.49), A.danger);
 			p.position.set(TW / 2 - 0.6, 1.4, s * (TD / 2 + 0.34));
 			if (s < 0) p.rotation.y = Math.PI;
 			g.add(p);
@@ -118,7 +127,7 @@ export const arenaMethods = {
 		// portes et charnières (face avant : -z local)
 		for (const s of [-1, 1]) this._mesh(new THREE.BoxGeometry(0.43, 1.5, 0.02), A.cabinet, s * 0.225, 0.92, -0.235, g);
 		this._mesh(new THREE.BoxGeometry(0.02, 1.5, 0.03), A.steel, 0, 0.92, -0.245, g);
-		const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), new THREE.MeshStandardMaterial({ map: plate([`RELAIS ${'ABC'[idx] || idx + 1}`, 'ALIM. LIGNE 7'], '#c8c8b8'), roughness: 0.7 }));
+		const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.26), 'ABC'[idx] ? imgPlate('relais_' + 'abc'[idx]) : new THREE.MeshStandardMaterial({ map: plate([`RELAIS ${idx + 1}`, 'ALIM. LIGNE 7'], '#c8c8b8'), roughness: 0.7 }));
 		lab.position.set(0, 1.45, -0.255);
 		lab.rotation.y = Math.PI;
 		g.add(lab);
@@ -142,8 +151,10 @@ export const arenaMethods = {
 		pivot.rotation.z = -0.25;
 		this.scene.add(g);
 		const hum = this.audio.loop('hum', { x: c + 0.5, y: 1.2, z: r + 0.5 }, { vol: 0.12, ref: 1.2, rev: 0.2 });
+		// grésillement du relais sous tension : il guide l'oreille vers les relais encore actifs
+		const crackle = this.audio.loop('crackle', { x: c + 0.5, y: 1.6, z: r + 0.5 }, { vol: 0.2, ref: 1.0, rev: 0.15 });
 		const front = { x: c + 0.5 - wall[0] * 0.6, z: r + 0.5 - wall[1] * 0.6 };
-		this.relays.push({ idx, x: c + 0.5, z: r + 0.5, fx: front.x, fz: front.z, on: true, lamps, pivot, hum, t: 0, name: 'ABC'[idx] });
+		this.relays.push({ idx, x: c + 0.5, z: r + 0.5, fx: front.x, fz: front.z, on: true, lamps, pivot, hum, crackle, t: 0, name: 'ABC'[idx] });
 	},
 
 	cutRelay(R) {
@@ -153,6 +164,7 @@ export const arenaMethods = {
 		for (const m of R.lamps) { m.emissive.set(0xff2010); m.emissiveIntensity = 2; }
 		if (R.cable) R.cable.emissiveIntensity = 0.02;
 		this.audio.setLoopVol(R.hum, 0);
+		this.audio.setLoopVol(R.crackle, 0);
 	},
 
 	// Disjoncteur général : coupe tout le Réseau de Saltmarrow.
@@ -280,7 +292,7 @@ export const arenaMethods = {
 		}
 		// panneaux sur les murs de la cour
 		for (const [x, z, ry] of [[61.98, 11.5, Math.PI / 2], [82.02, 16, -Math.PI / 2], [72, 33.98, Math.PI], [66, 4.02, 0], [55.02, 13, Math.PI / 2]]) {
-			const p = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), A.danger);
+			const p = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.7), A.danger);
 			p.position.set(nx(x, z), 2.0, nz(z, x));
 			p.rotation.y = ry;
 			this.scene.add(p);
@@ -298,6 +310,7 @@ export const arenaMethods = {
 	// Le Réseau tombe : tout s'éteint, quartier par quartier.
 	gridDown() {
 		for (const L of this.lights) if (!L.dead) L.dying = 0.3 + Math.random() * 3.2;
+		for (const l of this.decorLamps || []) if (!l.dead) l.dying = 0.3 + Math.random() * 3.2;
 		for (const g of this.gridMats || []) {
 			if (g.basic) g.m.color.set(0x050505);
 			else g.m.emissiveIntensity = 0;
@@ -305,6 +318,6 @@ export const arenaMethods = {
 		for (const R of this.relays || []) this.cutRelay(R);
 		if (this.holo) this.holo.visible = false;
 		this.gridFade = 1;
-		for (const l of this.audio.loops) if (l.name === 'hum' || l.name === 'radio') this.audio.setLoopVol(l, 0);
+		for (const l of this.audio.loops) if (l.name === 'hum' || l.name === 'radio' || l.name === 'crackle') this.audio.setLoopVol(l, 0);
 	},
 };

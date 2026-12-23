@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CARTE, OC, OR, oldKey, nx, nz } from './carte.js';
 import { meteoMethods } from './meteo.js';
 import { decorMethods } from './decor.js';
+import { facadeMethods, TOUR } from './facades.js';
 import { loadRealTextures, buildTextures, windowsTexture, signTexture, softDot, flameTexture, fenceTexture, fbm } from './textures.js';
 import { ITEMS, DOOR_NEEDS } from './data.js';
 import { arenaMethods } from './sousstation.js';
@@ -13,6 +14,7 @@ import { carMethods, decoyMesh } from './banalisee.js';
 
 export const H_IN = 3.2;      // hauteur sous plafond
 export const H_OUT = 9.0;     // hauteur des façades
+const RETRAIT = 0.26;         // recul de la brique derrière les façades en kit
 const WALLS = new Set(['B', '#']);
 const PROPS = new Set(['c', 'o', 'f', 'S', 'R', 'L', 'X', 'T', 'J', 'Y', 'V']);
 const DOORS = new Set(['D', '1', '2', '3']);
@@ -116,6 +118,7 @@ export class World {
 		for (let c = 0; c < this.W; c++) if (this.at(c, 1) === '3') this.hidden.add(key(c, 0));
 		this._floors();
 		this._walls();
+		this._facades(H_OUT);
 		this._ceilings();
 		this._doors();
 		this._things();
@@ -222,9 +225,17 @@ export class World {
 			for (let i = 1; i <= list.length; i++) {
 				if (i < list.length && list[i] === list[i - 1] + 1) continue;
 				const a0 = list[s], a1 = list[i - 1] + 1;
-				const geo = this._face(dir, +line, a0, a1, 0, +h, mat === 'brick' ? 2 : 3);
+				// façade habillée par les kits (facades.js) : la brique recule de RETRAIT pour les fenêtres en creux,
+				// avec un retour de mur à chaque bout
+				const kit = mat === 'brick' && a1 - a0 >= 3;
+				const geo = this._face(dir, +line, a0, a1, 0, +h, mat === 'brick' ? 2 : 3, kit ? -RETRAIT : 0);
 				(geos[mat] = geos[mat] || []).push(geo);
-				if (mat === 'brick' && a1 - a0 >= 3) this.facadeRuns.push({ dir, line: +line, a0, a1 });
+				if (kit) {
+					this.facadeRuns.push({ dir, line: +line, a0, a1 });
+					const [ddx, ddz] = dir, lo = Math.min(+line, +line - (ddx || ddz) * RETRAIT), hi = Math.max(+line, +line - (ddx || ddz) * RETRAIT);
+					const ends = ddx !== 0 ? [[[0, -1], a0], [[0, 1], a1]] : [[[-1, 0], a0], [[1, 0], a1]];
+					for (const [n, at] of ends) geos[mat].push(this._face(n, at, lo, hi, 0, +h, 2));
+				}
 				s = i;
 			}
 		}
@@ -234,7 +245,6 @@ export class World {
 			mesh.receiveShadow = true;
 			this.scene.add(mesh);
 		}
-		this._windows();
 	}
 
 	// Une face verticale : dir = normale (dx, dz), sur la ligne x ou z = line, de a0 à a1.
@@ -1108,6 +1118,7 @@ export class World {
 			for (let i = 0; i < 26; i++) {
 				const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
 				const w = 6 + rnd() * 10, d = 6 + rnd() * 10, h = 14 + rnd() * 40;
+				if (Math.abs(x - (this.W + TOUR.dx)) < TOUR.rx + w / 2 && Math.abs(z - this.H / 2) < TOUR.rz + d / 2) continue;   // place de la tour-relais (facades.js)
 				const b = new THREE.BoxGeometry(w, h, d);
 				const uv = b.attributes.uv;
 				for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * w / 16, uv.getY(j) * h / 32);
@@ -1235,6 +1246,7 @@ export class World {
 			}
 		}
 		for (const f of this.anim) f(t);
+		if (this._lampStep) this._lampStep(dt, player);
 		// fumée noire du moteur mort du porteur
 		if (this.smokeAt && this.fx && near(this.smokeAt.x, this.smokeAt.z, 40)) {
 			this.smokeT = (this.smokeT || 0) - dt;
@@ -1284,6 +1296,17 @@ export class World {
 	cellOf(x, z) { return [Math.floor(x), Math.floor(z)]; }
 
 	isIndoor(x, z) { return this.floorOf(Math.floor(x), Math.floor(z)) === 'in'; }
+
+	// Surface sous les pieds, pour le son des pas : carrelage dedans, fonte des plaques d'égout,
+	// flaque, gravier de la cour du poste, bitume mouillé partout ailleurs (il pleut toujours).
+	surfaceAt(x, z) {
+		const c = Math.floor(x), r = Math.floor(z);
+		if (this.floorOf(c, r) === 'in') return 'in';
+		if (!this._metalCells) this._metalCells = new Set((this.decorPlan || []).filter((d) => d.id === 'manhole').map((d) => key(d.c, d.r)));
+		if (this._metalCells.has(key(c, r))) return 'metal';
+		for (const [px, pz, pr] of this.puddles || []) if ((px - x) ** 2 + (pz - z) ** 2 < pr * pr) return 'splash';
+		return this.region(c, r) === 'sub' ? 'gravel' : 'wet';
+	}
 
 	blocked(c, r) {
 		const ch = this.at(c, r);
@@ -1391,4 +1414,4 @@ export class World {
 
 void fbm;
 
-Object.assign(World.prototype, arenaMethods, carMethods, meteoMethods, decorMethods);
+Object.assign(World.prototype, arenaMethods, carMethods, meteoMethods, decorMethods, facadeMethods);
